@@ -21,6 +21,7 @@ export default function handler(req, res) {
   if (type === "confirmType") return pageConfirmerType(req, res);
   if (type === "confirmerTypeActuel") return pageConfirmerTypeActuel(req, res);
   if (type === "horsListeCanal") return pageHorsListeCanal(req, res);
+  if (type === "cineradar") return pageCineRadar(req, res);
   if (type === "canalApply") return pageCanalApply(req, res);
 
   return res.status(400).send(pageHtml(
@@ -660,6 +661,82 @@ function pageHtml(titre, contenu) {
 CINÉ<span style="color:#B5622B">MAISON</span></div>
 ${contenu}
 </div></div></body></html>`;
+}
+
+
+// ---- ?page=cineradar : "Envoyer vers CinéRadar" (mails d'écarts Canal+ et plateformes) ----
+// NOUVEAU (01/12/2026) -- deux boutons : envoyer seulement, ou envoyer puis retirer de
+// CinéMaison. Le retrait n'a lieu que si l'envoi a réussi. L'envoi réutilise
+// api/send-to-cineradar (le mot de passe CinéRadar reste côté serveur).
+function pageCineRadar(req, res) {
+  const { id, titre, pw } = req.query || {};
+
+  if (!id || !pw) {
+    return res.status(400).send(pageHtml(
+      "Lien incomplet",
+      "<p>Ce lien est incomplet ou abîmé.</p>"
+    ));
+  }
+
+  const titreEchappe = echapperHtml(titre || id);
+  const style = "border-radius:6px;padding:12px 20px;font-size:15px;font-family:Arial,sans-serif;cursor:pointer;width:100%;margin-bottom:10px";
+
+  const contenu = `
+    <p style="font-size:15px;color:#3A2E22"><strong>${titreEchappe}</strong></p>
+    <p style="font-size:13px;color:#9A9182">
+      Envoyer ce film vers CinéRadar (titre, année, réalisateur, lien Letterboxd).
+    </p>
+    <button id="envoyer" style="background:#B5622B;color:#FFFBF2;border:none;${style}">Envoyer vers CinéRadar</button>
+    <button id="envoyerRetirer" style="background:#FFFBF2;color:#B5622B;border:1px solid #B5622B;${style}">Envoyer, puis retirer de CinéMaison</button>
+    <p id="statut" style="font-size:13px;color:#9A9182;margin-top:12px"></p>
+    <script>
+      const PW = ${JSON.stringify(pw)};
+      const ID = ${JSON.stringify(id)};
+      const TITRE = ${JSON.stringify(titre || id)};
+      const b1 = document.getElementById("envoyer");
+      const b2 = document.getElementById("envoyerRetirer");
+      const statut = document.getElementById("statut");
+      const L1 = b1.textContent, L2 = b2.textContent;
+      async function appel(url, corps) {
+        const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+        const d = await r.json().catch(() => ({}));
+        return { ok: r.ok, erreur: d.error || "inconnue" };
+      }
+      async function lancer(retirer) {
+        b1.disabled = true; b2.disabled = true;
+        statut.textContent = "Envoi en cours...";
+        try {
+          const e = await appel("/api/send-to-cineradar", { password: PW, id: ID });
+          if (!e.ok) {
+            b1.disabled = false; b2.disabled = false;
+            statut.textContent = "Erreur : " + e.erreur + (retirer ? " (rien n'a été retiré de CinéMaison)." : "");
+            return;
+          }
+          if (!retirer) {
+            b1.textContent = "Envoyé";
+            statut.textContent = "✓ " + TITRE + " est dans CinéRadar. Tu peux fermer cette page.";
+            return;
+          }
+          statut.textContent = "Envoyé. Retrait de CinéMaison en cours...";
+          const d = await appel("/api/delete-film", { password: PW, id: ID });
+          if (d.ok) {
+            b2.textContent = "Envoyé et retiré";
+            statut.textContent = "✓ " + TITRE + " est dans CinéRadar et retiré de CinéMaison. Tu peux fermer cette page.";
+          } else {
+            b2.disabled = false;
+            statut.textContent = "✓ Envoyé vers CinéRadar, mais le retrait de CinéMaison a échoué : " + d.erreur + ". Utilise le lien « Retirer de CinéMaison » du mail.";
+          }
+        } catch (err) {
+          b1.disabled = false; b2.disabled = false;
+          statut.textContent = "Erreur réseau : " + err.message;
+        }
+      }
+      b1.addEventListener("click", () => lancer(false));
+      b2.addEventListener("click", () => lancer(true));
+    </script>
+  `;
+
+  return res.status(200).send(pageHtml("Envoyer vers CinéRadar", contenu));
 }
 
 

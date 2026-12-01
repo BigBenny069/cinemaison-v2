@@ -64,6 +64,10 @@ export default async function handler(req, res) {
     const film = await lireFiche(id);
     if (!film) return res.status(404).json({ error: `Aucune fiche avec l'ID ${id}` });
 
+    if (film.type === "Série") {
+      return res.status(422).json({ error: "CinéRadar ne prend que les films (pas les séries)" });
+    }
+
     const annee = Number(String(film.annee).match(/\d{4}/)?.[0]);
     if (!film.titre || !annee) {
       return res.status(422).json({ error: "Titre ou année manquant sur cette fiche" });
