@@ -7607,7 +7607,7 @@ function BottomNav({ active, onNavigate }) {
 /* APP                                                                 */
 /* ------------------------------------------------------------------ */
 /* ------------------------------------------------------------------ */
-/* INTRO DE LANCEMENT — « Touchez pour entrer », puis mur d'affiches +  */
+/* INTRO DE LANCEMENT — « Touchez pour entrer », puis rideau + mire TV +  */
 /* claquette de cinéma (≈ 4 s). Jouée UNE FOIS au vrai lancement de      */
 /* l'appli, quel que soit le thème actif.                               */
 /* NOUVEAU (04/11/2026) : remplace le rideau rouge. Raison : sur iPhone,  */
@@ -7653,77 +7653,48 @@ function playClapSound_(ctx) {
 const BOOT_AUTO_DELAY_MS_ = 5000;
 
 const BOOT_CSS_ = `
-@keyframes biWallIn { to { opacity: 1; } }
-@keyframes biWallOut { from { opacity: 1; filter: brightness(.55) blur(0); } to { opacity: 0; filter: brightness(.3) blur(6px); } }
-@keyframes biDriftUp { from { transform: translateY(-5%); } to { transform: translateY(-30%); } }
-@keyframes biDriftDown { from { transform: translateY(-30%); } to { transform: translateY(-5%); } }
-@keyframes biFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
-@keyframes biClapIn { to { transform: translateY(0) scale(1); opacity: 1; } }
-@keyframes biShake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-3px,2px); } 60% { transform: translate(3px,-2px); } }
-@keyframes biClack { to { transform: rotate(0deg); } }
-@keyframes biFadeUp { to { opacity: 1; transform: none; } }
+@keyframes biOpenSide { to { width: 8%; } }
+@keyframes biFadeOut { to { opacity: 0; } }
+@keyframes biShow { to { opacity: 1; } }
+@keyframes biChase { from { opacity: .25; } to { opacity: 1; } }
+@keyframes biTvOff { 0% { transform: scale(1,1); filter: brightness(1); } 60% { transform: scale(1,.008); filter: brightness(3); } 100% { transform: scale(0,.008); filter: brightness(3); opacity: 0; } }
+@keyframes biFlash { 0% { opacity: 0; } 25% { opacity: .7; } 100% { opacity: 0; } }
 @keyframes biPulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
-.bi-wall { position: absolute; left: -10%; right: -10%; top: -10%; bottom: -10%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; transform: rotate(-8deg) scale(1.15); opacity: 0; filter: brightness(.55) saturate(.9); animation: biWallIn .9s ease .1s forwards, biWallOut .9s ease 3.0s forwards; }
-.bi-col { display: flex; flex-direction: column; gap: 8px; }
-.bi-col:nth-child(odd) { animation: biDriftUp 4s linear forwards; }
-.bi-col:nth-child(even) { animation: biDriftDown 4s linear forwards; }
-.bi-poster { aspect-ratio: 2/3; border-radius: 4px; overflow: hidden; background: linear-gradient(160deg, #4a2a1f, #140d09); }
-.bi-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.bi-clap { width: 78%; max-width: 340px; transform: translateY(8px) scale(.9); opacity: 0; animation: biClapIn .6s cubic-bezier(.2,.8,.2,1) .8s forwards, biShake .3s ease 1.55s; }
-.bi-stick { height: 26px; border-radius: 3px 3px 0 0; transform-origin: 4% 100%; transform: rotate(-26deg); background: repeating-linear-gradient(115deg, #F3EEE3 0 16px, #151210 16px 32px); border: 2px solid #F3EEE3; animation: biClack .22s cubic-bezier(.6,0,1,.6) 1.4s forwards; }
-.bi-stick-base { transform: none; animation: none; border-radius: 0; margin-top: 3px; }
-.bi-board { border: 2px solid #F3EEE3; border-top: 0; background: #14110d; padding: 12px 12px 14px; }
-.bi-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(24px, 9vw, 34px); letter-spacing: 1.5px; line-height: 1; margin: 2px 0 10px; text-align: center; white-space: nowrap; color: #F3EEE3; text-shadow: 0 0 14px #C58D2988; opacity: 0; transform: translateY(6px); animation: biFadeUp .5s ease 1.75s forwards; }
-.bi-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; border-top: 1px solid rgba(243,238,227,.35); }
-.bi-fields div { padding: 6px 6px 2px; border-right: 1px solid rgba(243,238,227,.35); font-family: 'IBM Plex Mono', monospace; font-size: 8px; letter-spacing: 1.5px; color: #9C9284; }
-.bi-fields div:last-child { border-right: 0; }
-.bi-fields strong { display: block; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 20px; letter-spacing: 1px; color: #C58D29; margin-top: 2px; }
-.bi-tag { margin: 12px 0 0; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 8px; letter-spacing: 2.5px; white-space: nowrap; color: #9C9284; opacity: 0; animation: biFadeUp .6s ease 2.3s forwards; }
+.bi-cur { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 30; background: repeating-linear-gradient(90deg, #5a0f14 0 16px, #8a1a20 16px 32px, #5a0f14 32px 48px); box-shadow: inset 0 -60px 80px #0008; animation: biOpenSide 1.3s cubic-bezier(.6,0,.3,1) .9s forwards; }
+.bi-cur-l { left: 0; }
+.bi-cur-r { right: 0; }
+.bi-bulbs { position: absolute; top: 14px; left: 0; right: 0; z-index: 40; display: flex; justify-content: space-around; animation: biFadeOut .4s ease 1.2s forwards; }
+.bi-bulbs i { width: 9px; height: 9px; border-radius: 50%; background: #C58D29; box-shadow: 0 0 10px #C58D29; animation: biChase .5s infinite alternate; }
+.bi-bulbs i:nth-child(even) { animation-delay: .25s; }
+.bi-tvwrap { position: absolute; inset: 0; opacity: 0; animation: biShow .01s linear 1s forwards; }
+.bi-tv { position: absolute; inset: 0; transform-origin: 50% 50%; animation: biTvOff .55s cubic-bezier(.7,0,.9,.4) 2.6s forwards; }
+.bi-bars { position: absolute; inset: 0; display: flex; }
+.bi-bars i { flex: 1; }
+.bi-low { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: linear-gradient(90deg, #00214c 0 14%, #fff 14% 28%, #32006a 28% 42%, #111 42%); }
+.bi-scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, #0003 0 2px, transparent 2px 4px); }
+.bi-tvlabel { position: absolute; top: 38%; left: 0; right: 0; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 3px; color: #fff; text-shadow: 0 0 4px #000; }
+.bi-spot { position: absolute; top: 0; left: 15%; right: 15%; height: 58%; background: linear-gradient(180deg, #f3eee366, transparent); clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); opacity: 0; animation: biShow .8s ease 3.3s forwards; }
+.bi-logo { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; animation: biShow .8s ease 3.4s forwards; }
+.bi-logo b { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 46px; letter-spacing: 3px; color: #F3EEE3; text-shadow: 0 0 16px #C58D29aa; }
+.bi-logo span { margin-top: 14px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 5px; color: #9C9284; }
 `;
 
-// 40 affiches de la bibliothèque tirées au hasard à chaque lancement : on en
-// garde ensuite 20, de préférence celles qui sont VRAIMENT chargées
-// (25/11/2026 -- après des heures d'inactivité, le réseau et le cache sont
-// endormis : avec 20 affiches seulement et 1,2 s d'attente, plusieurs restaient
-// en carrés sombres pendant l'animation).
-const AFFICHES_TIREES_ = 40;
-const AFFICHES_AFFICHEES_ = 20;
-function tirerAffiches_(films) {
-  const dispo = (Array.isArray(films) ? films : []).filter((f) => f && f.affiche);
-  return [...dispo].sort(() => Math.random() - 0.5).slice(0, AFFICHES_TIREES_).map((f) => f.affiche);
-}
-
-// Lance le téléchargement des affiches ; chaque affiche arrivée est notée dans
-// `chargeesRef` (un ensemble d'adresses). Rend la main dès qu'il y en a assez
-// (`minimum`) ou au bout de `delaiMs` quoi qu'il arrive.
-function precharger_(urls, delaiMs, gardeRef, chargeesRef, minimum) {
-  const ok = chargeesRef.current;
-  return new Promise((resolve) => {
-    let fini = false;
-    const fin = () => { if (!fini) { fini = true; clearTimeout(minuteur); resolve(); } };
-    const minuteur = setTimeout(fin, delaiMs);
-    const verifier = () => { if (ok.size >= minimum) fin(); };
-    let restantes = urls.length;
-    if (!restantes) { fin(); return; }
-    urls.forEach((u) => {
-      if (ok.has(u)) { restantes--; return; }
-      const img = new Image();
-      img.onload = () => { ok.add(u); restantes--; verifier(); if (!restantes) fin(); };
-      img.onerror = () => { restantes--; if (!restantes) fin(); };
-      img.src = u;
-      if (gardeRef) gardeRef.current.push(img);
-    });
-    verifier();
-    if (!restantes) fin();
-  });
-}
-
-// Choisit les 20 affiches montrées : d'abord celles déjà chargées, puis
-// (s'il en manque) des affiches encore en route.
-function choisirAffiches_(tirage, chargees) {
-  const pretes = tirage.filter((u) => chargees.has(u));
-  const autres = tirage.filter((u) => !chargees.has(u));
-  return [...pretes, ...autres].slice(0, AFFICHES_AFFICHEES_);
+// Petit « bip » de mire de télévision (1 kHz, 0,3 s) -- joué quand le rideau s'ouvre.
+function playBeep_(ctx) {
+  try {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.value = 1000;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
+    g.gain.setValueAtTime(0.12, t + 0.26);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t); o.stop(t + 0.32);
+  } catch {}
 }
 
 function AppBootIntro({ ready, onDone, films }) {
@@ -7732,7 +7703,6 @@ function AppBootIntro({ ready, onDone, films }) {
   const [seqDone, setSeqDone] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [affiches, setAffiches] = useState([]);
   // 09/11/2026 -- « lance » : le toucher est pris en compte, on le MONTRE tout
   // de suite (texte « OUVERTURE… ») pendant que les affiches se préparent.
   // Avant, après une fermeture de quelques minutes, l'écran ne bougeait pas
@@ -7744,9 +7714,6 @@ function AppBootIntro({ ready, onDone, films }) {
   // ne verrait jamais les affiches arrivées ensuite.
   const filmsRef = useRef(films);
   filmsRef.current = films;
-  const tirageRef = useRef(null);   // les 20 affiches choisies
-  const imagesRef = useRef([]);     // garde les images préchargées en mémoire
-  const chargeesRef = useRef(new Set()); // adresses des affiches bien arrivées
   const lanceRef = useRef(false);   // évite de lancer deux fois (toucher + minuteur)
 
   const GOLD = "#C58D29";
@@ -7773,40 +7740,13 @@ function AppBootIntro({ ready, onDone, films }) {
       }
     } catch {}
     try { if (navigator.vibrate) navigator.vibrate([25, 40, 25]); } catch {}
-    // 05/11/2026 -- les affiches sont d'abord PRÉCHARGÉES, puis l'animation
-    // démarre. Avant, le mur s'affichait tout de suite : après plusieurs
-    // heures d'inactivité (images plus en cache, réseau endormi) on voyait des
-    // carrés sombres, et seul un relancement de l'appli les remplissait.
+    // 03/12/2026 -- plus d'affiches dans l'intro (carrés noirs quand le
+    // serveur était lent) : rideau + mire de télé + logo, sans dépendance réseau.
     if (lanceRef.current) return;
     lanceRef.current = true;
     setLance(true);
-    (async () => {
-      let tirage = tirageRef.current;
-      if (!tirage || !tirage.length) {
-        // films pas encore arrivés (réseau lent au réveil) : on les attend un peu
-        const limite = Date.now() + 1500;
-        while (Date.now() < limite && !tirerAffiches_(filmsRef.current).length) {
-          await new Promise((r) => setTimeout(r, 100));
-        }
-        tirage = tirerAffiches_(filmsRef.current);
-        tirageRef.current = tirage;
-      }
-      // On attend jusqu'à 3 s, mais on part dès que 20 affiches sont prêtes.
-      await precharger_(tirage, 3000, imagesRef, chargeesRef, AFFICHES_AFFICHEES_);
-      setAffiches(choisirAffiches_(tirage, chargeesRef.current));
-      setPhase("play");
-    })();
+    setPhase("play");
   };
-
-  // Dès que les films sont là (écran « Touchez pour entrer »), on tire les 20
-  // affiches et on commence à les télécharger en avance.
-  useEffect(() => {
-    if (phase !== "tap" || tirageRef.current) return;
-    const tirage = tirerAffiches_(films);
-    if (!tirage.length) return;
-    tirageRef.current = tirage;
-    precharger_(tirage, 8000, imagesRef, chargeesRef, AFFICHES_TIREES_);
-  }, [films, phase]);
 
   // Lancement automatique : si personne ne touche l'écran, l'intro démarre
   // toute seule après 5 s (sans son : iOS l'interdit sans toucher), puis
@@ -7819,9 +7759,10 @@ function AppBootIntro({ ready, onDone, films }) {
 
   useEffect(() => {
     if (phase !== "play") return;
-    const tClac = setTimeout(() => playClapSound_(audioRef.current), 1620);
-    const tFin = setTimeout(() => setSeqDone(true), reduireMouvement ? 700 : 3700);
-    return () => { clearTimeout(tClac); clearTimeout(tFin); };
+    const tBip = setTimeout(() => playBeep_(audioRef.current), 1000);
+    const tClac = setTimeout(() => playClapSound_(audioRef.current), 4100);
+    const tFin = setTimeout(() => setSeqDone(true), reduireMouvement ? 700 : 4800);
+    return () => { clearTimeout(tBip); clearTimeout(tClac); clearTimeout(tFin); };
   }, [phase]);
 
   // Une fois la séquence terminée ET les films chargés : fondu vers l'appli.
@@ -7833,8 +7774,6 @@ function AppBootIntro({ ready, onDone, films }) {
   }, [seqDone, ready]);
 
   if (hidden) return null;
-
-  const cols = [0, 1, 2, 3].map((c) => affiches.length ? affiches.filter((_, i) => i % 4 === c) : [null, null, null, null, null]);
 
   return (
     <div
@@ -7868,32 +7807,28 @@ function AppBootIntro({ ready, onDone, films }) {
 
       {phase === "play" && !reduireMouvement && (
         <>
-          <div className="bi-wall" aria-hidden="true">
-            {cols.map((col, c) => (
-              <div className="bi-col" key={c}>
-                {col.map((url, r) => (
-                  <div className="bi-poster" key={r}>{url ? <img src={url} alt="" /> : null}</div>
-                ))}
+          <div className="bi-tvwrap" aria-hidden="true">
+            <div className="bi-tv">
+              <div className="bi-bars">
+                <i style={{ background: "#c0c0c0" }} />
+                <i style={{ background: "#c0c000" }} />
+                <i style={{ background: "#00c0c0" }} />
+                <i style={{ background: "#00c000" }} />
+                <i style={{ background: "#c000c0" }} />
+                <i style={{ background: "#c00000" }} />
+                <i style={{ background: "#0000c0" }} />
               </div>
-            ))}
-          </div>
-          <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse at center, rgba(5,4,3,.2) 0%, rgba(5,4,3,.85) 75%)" }} />
-          <div className="absolute inset-0 flex items-center justify-center" style={{ zIndex: 50, pointerEvents: "none" }}>
-            <div className="bi-clap">
-              <div className="bi-stick" />
-              <div className="bi-stick bi-stick-base" />
-              <div className="bi-board">
-                <div className="bi-title">CINÉMAISON</div>
-                <div className="bi-fields">
-                  <div>SCÈNE<strong>01</strong></div>
-                  <div>PRISE<strong>01</strong></div>
-                  <div>RÉALISATEUR<strong>VOUS</strong></div>
-                </div>
-                <p className="bi-tag">VOTRE CINÉMA. VOS RÈGLES.</p>
-              </div>
+              <div className="bi-low" />
+              <div className="bi-scan" />
+              <div className="bi-tvlabel">CINÉMAISON TV · SIGNAL OK</div>
             </div>
           </div>
-          <div className="absolute inset-0" style={{ background: "#fff", opacity: 0, pointerEvents: "none", animation: "biFlash .35s ease-out 1.55s" }} />
+          <div className="bi-spot" aria-hidden="true" />
+          <div className="bi-logo"><b>CINÉMAISON</b><span>BONNE SÉANCE</span></div>
+          <div className="bi-cur bi-cur-l" aria-hidden="true" />
+          <div className="bi-cur bi-cur-r" aria-hidden="true" />
+          <div className="bi-bulbs" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
+          <div className="absolute inset-0" style={{ background: "#fff", opacity: 0, pointerEvents: "none", zIndex: 60, animation: "biFlash .35s ease-out 4.1s" }} />
         </>
       )}
     </div>
