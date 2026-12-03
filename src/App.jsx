@@ -7607,8 +7607,9 @@ function BottomNav({ active, onNavigate }) {
 /* APP                                                                 */
 /* ------------------------------------------------------------------ */
 /* ------------------------------------------------------------------ */
-/* INTRO DE LANCEMENT — « Touchez pour entrer », puis rideau + mire TV +  */
-/* claquette de cinéma (≈ 4 s). Jouée UNE FOIS au vrai lancement de      */
+/* INTRO DE LANCEMENT — rideau + mire TV + logo (≈ 4,5 s, sans son).    */
+/* (ancienne version avec « Touchez pour entrer » et claquette supprimée) */
+/* Jouée UNE FOIS au vrai lancement de      */
 /* l'appli, quel que soit le thème actif.                               */
 /* NOUVEAU (04/11/2026) : remplace le rideau rouge. Raison : sur iPhone,  */
 /* un son ne peut démarrer qu'après un toucher de l'utilisateur ; au      */
@@ -7616,42 +7617,6 @@ function BottomNav({ active, onNavigate }) {
 /* bruit de projecteur restait muet. L'écran « Touchez pour entrer » fournit */
 /* ce toucher : le claquement est joué dans la foulée, son garanti.       */
 /* ------------------------------------------------------------------ */
-function playClapSound_(ctx) {
-  try {
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    // Claquement sec : bruit bref qui retombe vite, filtré vers l'aigu
-    const n = Math.floor(ctx.sampleRate * 0.12);
-    const buf = ctx.createBuffer(1, n, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let k = 0; k < n; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / n, 3);
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const filt = ctx.createBiquadFilter();
-    filt.type = "highpass";
-    filt.frequency.value = 900;
-    const g = ctx.createGain();
-    g.gain.value = 0.9;
-    src.connect(filt); filt.connect(g); g.connect(ctx.destination);
-    src.start(t);
-    // Petit « toc » grave en dessous, pour le corps du claquement
-    const o = ctx.createOscillator();
-    const og = ctx.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(160, t);
-    o.frequency.exponentialRampToValueAtTime(60, t + 0.12);
-    og.gain.setValueAtTime(0.7, t);
-    og.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-    o.connect(og); og.connect(ctx.destination);
-    o.start(t); o.stop(t + 0.16);
-  } catch {
-    // Audio indisponible — silencieux, pas grave.
-  }
-}
-
-// Délai avant lancement automatique de l'intro si l'écran n'est pas touché.
-const BOOT_AUTO_DELAY_MS_ = 5000;
-
 const BOOT_CSS_ = `
 @keyframes biOpenSide { to { width: 8%; } }
 @keyframes biFadeOut { to { opacity: 0; } }
@@ -7679,97 +7644,27 @@ const BOOT_CSS_ = `
 .bi-logo span { margin-top: 14px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 5px; color: #9C9284; }
 `;
 
-// Petit « bip » de mire de télévision (1 kHz, 0,3 s) -- joué quand le rideau s'ouvre.
-function playBeep_(ctx) {
-  try {
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = "sine";
-    o.frequency.value = 1000;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
-    g.gain.setValueAtTime(0.12, t + 0.26);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-    o.connect(g); g.connect(ctx.destination);
-    o.start(t); o.stop(t + 0.32);
-  } catch {}
-}
-
-function AppBootIntro({ ready, onDone, films }) {
-  // phase : "tap" (écran « Touchez pour entrer ») -> "play" (mur + claquette)
-  const [phase, setPhase] = useState("tap");
+function AppBootIntro({ ready, onDone }) {
+  // 03/12/2026 -- plus d'écran « Touchez pour entrer » ni de son (voulu par
+  // Ben) : l'intro démarre toute seule dès l'ouverture.
   const [seqDone, setSeqDone] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
   const [hidden, setHidden] = useState(false);
-  // 09/11/2026 -- « lance » : le toucher est pris en compte, on le MONTRE tout
-  // de suite (texte « OUVERTURE… ») pendant que les affiches se préparent.
-  // Avant, après une fermeture de quelques minutes, l'écran ne bougeait pas
-  // pendant 2 à 5 s (attente des films + affiches) : on retouchait 2-3 fois.
-  const [lance, setLance] = useState(false);
-  const audioRef = useRef(null);
-  // Dernière liste de films connue : le minuteur du lancement automatique est
-  // créé au tout premier rendu (films encore vides) ; sans cette référence il
-  // ne verrait jamais les affiches arrivées ensuite.
-  const filmsRef = useRef(films);
-  filmsRef.current = films;
-  const lanceRef = useRef(false);   // évite de lancer deux fois (toucher + minuteur)
-
-  const GOLD = "#C58D29";
-  const CREAM = "#F3EEE3";
-  const MUTED = "#9C9284";
-  const MONO = "'IBM Plex Mono', monospace";
-  const MARQUEE_FONT = "'Bebas Neue', sans-serif";
 
   const reduireMouvement = (() => {
     try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
   })();
 
-  const entrer = () => {
-    if (phase !== "tap") return;
-    if (lanceRef.current && audioRef.current) return;
-    // Le toucher de l'utilisateur débloque l'audio sur iPhone : le contexte
-    // audio doit être créé/relancé ICI, dans le gestionnaire du toucher.
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (Ctx && !audioRef.current) {
-        const ctx = new Ctx();
-        if (ctx.state === "suspended") ctx.resume();
-        audioRef.current = ctx;
-      }
-    } catch {}
-    try { if (navigator.vibrate) navigator.vibrate([25, 40, 25]); } catch {}
-    // 03/12/2026 -- plus d'affiches dans l'intro (carrés noirs quand le
-    // serveur était lent) : rideau + mire de télé + logo, sans dépendance réseau.
-    if (lanceRef.current) return;
-    lanceRef.current = true;
-    setLance(true);
-    setPhase("play");
-  };
-
-  // Lancement automatique : si personne ne touche l'écran, l'intro démarre
-  // toute seule après 5 s (sans son : iOS l'interdit sans toucher), puis
-  // l'appli s'ouvre comme d'habitude.
   useEffect(() => {
-    if (phase !== "tap") return;
-    const t = setTimeout(() => entrer(), BOOT_AUTO_DELAY_MS_);
-    return () => clearTimeout(t);
-  }, [phase]);
-
-  useEffect(() => {
-    if (phase !== "play") return;
-    const tBip = setTimeout(() => playBeep_(audioRef.current), 1000);
-    const tClac = setTimeout(() => playClapSound_(audioRef.current), 4100);
     const tFin = setTimeout(() => setSeqDone(true), reduireMouvement ? 700 : 4800);
-    return () => { clearTimeout(tBip); clearTimeout(tClac); clearTimeout(tFin); };
-  }, [phase]);
+    return () => clearTimeout(tFin);
+  }, []);
 
   // Une fois la séquence terminée ET les films chargés : fondu vers l'appli.
   useEffect(() => {
     if (!seqDone || !ready) return;
     setFadingOut(true);
-    const t = setTimeout(() => { setHidden(true); onDone && onDone(); try { audioRef.current && audioRef.current.close(); } catch {} }, 700);
+    const t = setTimeout(() => { setHidden(true); onDone && onDone(); }, 700);
     return () => clearTimeout(t);
   }, [seqDone, ready]);
 
@@ -7778,34 +7673,10 @@ function AppBootIntro({ ready, onDone, films }) {
   return (
     <div
       className="absolute inset-0"
-      // 08/11/2026 -- tout l'écran réagit au toucher (pas seulement le texte) :
-      // « pointerup » part même si le doigt a bougé un peu, là où « click » est
-      // annulé par iOS. « entrer » ne s'exécute qu'une fois (garde interne).
-      onPointerUp={phase === "tap" ? entrer : undefined}
-      onTouchEnd={phase === "tap" ? entrer : undefined}
-      style={{ zIndex: 100, overflow: "hidden", background: "#050403", opacity: fadingOut ? 0 : 1, transition: "opacity 700ms ease", touchAction: "manipulation", WebkitTapHighlightColor: "transparent", userSelect: "none", WebkitUserSelect: "none" }}>
+      style={{ zIndex: 100, overflow: "hidden", background: "#050403", opacity: fadingOut ? 0 : 1, transition: "opacity 700ms ease", userSelect: "none", WebkitUserSelect: "none" }}>
       <style>{BOOT_CSS_}</style>
 
-      {phase === "tap" && (
-        <button
-          type="button"
-          onClick={entrer}
-          className="absolute inset-0 flex flex-col items-center justify-center"
-          style={{ zIndex: 60, background: "transparent", border: 0, cursor: "pointer", padding: 0, touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
-          aria-label="Touchez pour entrer"
-        >
-          <div className="flex gap-1 mb-6">
-            {Array.from({ length: 18 }).map((_, i) => (
-              <span key={i} style={{ width: 4, height: 4, borderRadius: "50%", background: GOLD, boxShadow: `0 0 6px ${GOLD}88`, animation: "seanceChase 1.6s infinite", animationDelay: `${i * 0.07}s` }} />
-            ))}
-          </div>
-          <span style={{ fontFamily: MARQUEE_FONT, fontSize: 34, lineHeight: 1, letterSpacing: 2, color: CREAM, textShadow: `0 0 14px ${GOLD}88` }}>CINÉMAISON</span>
-          <span style={{ marginTop: 14, fontFamily: MONO, fontSize: 10, letterSpacing: 5, color: MUTED }}>VOTRE CINÉMA. VOS RÈGLES.</span>
-          <span style={{ marginTop: 38, fontFamily: MONO, fontSize: 11, letterSpacing: 4, color: lance ? CREAM : GOLD, animation: lance ? "biPulse .5s ease-in-out infinite" : "biPulse 1.8s ease-in-out infinite" }}>{lance ? "OUVERTURE…" : "TOUCHEZ POUR ENTRER"}</span>
-        </button>
-      )}
-
-      {phase === "play" && !reduireMouvement && (
+      {!reduireMouvement && (
         <>
           <div className="bi-tvwrap" aria-hidden="true">
             <div className="bi-tv">
@@ -8213,7 +8084,7 @@ export default function App() {
           </div>
         )}
 
-        {showBoot && <AppBootIntro ready={!!films || !!error} films={films} onDone={() => setShowBoot(false)} />}
+        {showBoot && <AppBootIntro ready={!!films || !!error} onDone={() => setShowBoot(false)} />}
         {leaderPendingFilm && (
           <LeaderCountdown onDone={() => {
             const film = leaderPendingFilm;
