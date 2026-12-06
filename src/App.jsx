@@ -3891,7 +3891,12 @@ function FicheDetailScreen({ film: filmProp, onBack, onFilmUpdated, onDelete, on
       <div className="px-5 -mt-10 relative">
         <div className="flex items-end justify-between mb-1">
           <h2 style={{ fontFamily: F.marquee, fontSize: 27, color: T.cream, letterSpacing: CURRENT_THEME === "netflix" ? 0 : 0.5, lineHeight: 1, fontWeight: CURRENT_THEME === "netflix" ? 800 : undefined }}>{film.titre}</h2>
-          <NoteBadge film={film} />
+          {/* Taper sur la note Letterboxd ouvre aussi la page Letterboxd (en plus du
+              bouton « Voir sur Letterboxd »). Seulement si la note vient de Letterboxd
+              et que la fiche a une vraie adresse http(s). */}
+          {parseRating(film.noteLetterboxd) != null && /^https?:\/\//i.test(String(film.urlLetterboxd || "").trim())
+            ? <a href={film.urlLetterboxd} target="_blank" rel="noreferrer" aria-label="Ouvrir sur Letterboxd" className="flex-shrink-0" style={{ display: "block" }}><NoteBadge film={film} /></a>
+            : <NoteBadge film={film} />}
         </div>
         <p style={{ fontFamily: F.mono, fontSize: 12, color: T.muted, letterSpacing: 0.6, fontWeight: 600 }}>
           {(film.type || "").toUpperCase()} · {film.annee} · {film.duree || "—"}
