@@ -3672,10 +3672,10 @@ function FicheDetailScreen({ film: filmProp, onBack, onFilmUpdated, onDelete, on
   const fichesAutresPlateformes = useMemo(() => {
     return (allFilms || []).filter((f) =>
       f.id !== film.id &&
-      f.plateforme !== film.plateforme &&
-      memeFilm_(f, film)
+      memeFilm_(f, film) &&
+      ficheSoeurASignaler_(f, film)
     );
-  }, [film.id, film.titre, film.annee, film.plateforme, film.tmdbId, film.imdbId, allFilms]);
+  }, [film.id, film.titre, film.annee, film.plateforme, film.canalContentId, film.tmdbId, film.imdbId, allFilms]);
   const [deleting, setDeleting] = useState(false);
   // NOUVEAU (27/09/2026) -- demandé par Ben : à la suppression d'une
   // fiche, propose aussi de supprimer les AUTRES fiches du même film
@@ -3907,7 +3907,7 @@ function FicheDetailScreen({ film: filmProp, onBack, onFilmUpdated, onDelete, on
             className="text-left"
             style={{ fontFamily: F.mono, fontSize: 11, color: T.accent, marginTop: 3, textDecoration: "underline", textUnderlineOffset: 3 }}
           >
-            également disponible sur {fichesAutresPlateformes.map((f) => f.plateforme).join(", ")}
+            également disponible sur {fichesAutresPlateformes.map(libelleFicheSoeur_).join(", ")}
           </button>
         )}
         {STATUT_DISPO_BADGE_V1[film.statutAcces] && (
@@ -4231,7 +4231,7 @@ function FicheDetailScreen({ film: filmProp, onBack, onFilmUpdated, onDelete, on
       {confirmLiees && (
         <div className="fixed inset-0 flex items-end justify-center z-50" style={{ background: "rgba(20,16,12,0.7)" }}>
           <div className="w-full rounded-t-2xl p-5" style={{ maxWidth: 460, background: T.surfaceRaised, paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
-            <p style={{ fontFamily: F.marquee, fontSize: 20, color: T.cream, letterSpacing: 0.5 }}>AUSSI SUR D'AUTRES PLATEFORMES</p>
+            <p style={{ fontFamily: F.marquee, fontSize: 20, color: T.cream, letterSpacing: 0.5 }}>AUSSI SUR D'AUTRES FICHES</p>
             <p className="mt-1 mb-3" style={{ fontFamily: F.serif, fontSize: 13, color: T.muted }}>
               « {film.titre} » a aussi {fichesLiees.length > 1 ? "ces fiches" : "cette fiche"} :
             </p>
@@ -4245,7 +4245,7 @@ function FicheDetailScreen({ film: filmProp, onBack, onFilmUpdated, onDelete, on
                     style={{ width: 18, height: 18, accentColor: T.accent }}
                   />
                   <span style={{ fontFamily: F.serif, fontSize: 13, color: T.cream }}>
-                    {f.plateforme}{f.duree ? ` · ${f.duree}` : ""}
+                    {f.plateforme}{chaineCanalLabel_(f) ? ` · chaîne ${chaineCanalLabel_(f)}` : ""}{f.duree ? ` · ${f.duree}` : ""}
                   </span>
                 </label>
               ))}
@@ -4333,9 +4333,44 @@ function autresPlateformesPourFilm_(film, tousLesFilms) {
   tousLesFilms.forEach((f) => {
     if (f.id === film.id) return;
     if (!memeFilm_(f, film)) return;
-    if (f.plateforme && f.plateforme !== film.plateforme) trouvees.add(f.plateforme);
+    if (ficheSoeurASignaler_(f, film)) trouvees.add(libelleFicheSoeur_(f));
   });
   return Array.from(trouvees);
+}
+
+// NOUVEAU (08/12/2026) -- demandé par Ben (cas « Super 8 » : 2 fiches Canal+ sur
+// 2 chaînes différentes, sans aucun message « aussi sur »). Une fiche sœur est
+// signalée si elle est sur une AUTRE plateforme, OU sur Canal+ mais sur une
+// AUTRE chaîne que la fiche courante. Deux fiches sur la même plateforme et la
+// même chaîne (ou hors Canal+) ne sont toujours pas signalées.
+function memePlateforme_(a, b) {
+  return String((a && a.plateforme) || "").toUpperCase() === String((b && b.plateforme) || "").toUpperCase();
+}
+function estCanalPlus_(f) {
+  return String((f && f.plateforme) || "").toUpperCase() === "CANAL+";
+}
+// Nom de la chaîne Canal+ d'une fiche (CINÉ+OCS, HBO MAX...) ; "" si inconnue ou hors Canal+.
+function chaineCanalLabel_(f) {
+  if (!estCanalPlus_(f)) return "";
+  const id = String((f && f.canalContentId) || "").trim();
+  if (!id || !id.includes("_")) return "";
+  const code = id.split("_").pop();
+  const chaine = CANAL_CHAINES_V1[code];
+  return chaine ? chaine.label : "CHAÎNE " + code;
+}
+function ficheSoeurASignaler_(f, film) {
+  if (!f || !film || f.id === film.id || !f.plateforme) return false;
+  if (!memePlateforme_(f, film)) return true;
+  if (!estCanalPlus_(film)) return false;
+  const a = chaineCanalLabel_(f);
+  const b = chaineCanalLabel_(film);
+  return !!a && !!b && a !== b;
+}
+// Libellé court d'une fiche sœur : plateforme, et pour Canal+ la chaîne entre
+// parenthèses (sauf la chaîne CANAL+ elle-même, redondante).
+function libelleFicheSoeur_(f) {
+  const ch = chaineCanalLabel_(f);
+  return ch && ch !== "CANAL+" ? f.plateforme + " (" + ch + ")" : f.plateforme;
 }
 
 // NOUVEAU (28/10/2026) -- deux fiches (plateformes différentes) désignent-elles
