@@ -3304,7 +3304,7 @@ function EditFilmScreen({ film, onCancel, onSaved }) {
     }
   };
 
-  const canSave = titre.trim() && annee.trim() && plateforme && !lienErreur;
+  const canSave = titre.trim() && (annee.trim() || !anneeObligatoire_(type)) && plateforme && !lienErreur;
 
   const tmdbIdInfo = nettoyerEtValiderTmdbId_(tmdbId);
   const imdbIdInfo = nettoyerEtValiderImdbId_(imdbId);
@@ -3370,7 +3370,7 @@ function EditFilmScreen({ film, onCancel, onSaved }) {
         <input value={titre} onChange={(e) => setTitre(e.target.value)} className="w-full mt-1.5 rounded-lg px-3 py-2.5 outline-none" style={{ background: T.surface, border: `1px solid ${T.line}`, fontFamily: F.serif, fontSize: 16, color: T.cream }} />
       </label>
       <label className="block mb-4">
-        <span style={{ fontFamily: F.mono, fontSize: 9.5, color: T.accentSecondary, letterSpacing: 1 }}>ANNÉE *</span>
+        <span style={{ fontFamily: F.mono, fontSize: 9.5, color: T.accentSecondary, letterSpacing: 1 }}>{anneeObligatoire_(type) ? "ANNÉE *" : "ANNÉE (facultatif)"}</span>
         <input value={annee} onChange={(e) => setAnnee(e.target.value)} className="w-full mt-1.5 rounded-lg px-3 py-2.5 outline-none" style={{ background: T.surface, border: `1px solid ${T.line}`, fontFamily: F.mono, fontSize: 16, color: T.cream }} />
       </label>
 
@@ -4327,6 +4327,10 @@ function normalizeSearch(s) {
 // (chaîne vide si aucune autre). Prend directement le tableau complet
 // des films (pas de structure pré-calculée à maintenir) -- suffisant
 // vu le nombre de fiches en jeu, appelé une fois par carte affichée.
+// Année : obligatoire pour un Film uniquement. Séries, documentaires et
+// spectacles peuvent être enregistrés sans année (ex. série Canal+ sans date).
+function anneeObligatoire_(type) { return type === "Film"; }
+
 function autresPlateformesPourFilm_(film, tousLesFilms) {
   if (!film || !Array.isArray(tousLesFilms)) return [];
   const trouvees = new Set();
@@ -6192,7 +6196,7 @@ function AjouterScreen({ onBack, onAdded, onMenu }) {
   // (identifiant de série, à ne pas lire comme un identifiant de film).
   const [tmdbSeriePicked, setTmdbSeriePicked] = useState(false);
   const titreFinal = (tmdbIdPicked && titreAffiche.trim()) ? titreAffiche.trim() : titre.trim();
-  const canSubmit = titreFinal && annee.trim() && plateforme;
+  const canSubmit = titreFinal && (annee.trim() || !anneeObligatoire_(type)) && plateforme;
 
   const pickTmdbResult = (r) => {
     setTitre(r.titre);
@@ -6415,7 +6419,7 @@ function AjouterScreen({ onBack, onAdded, onMenu }) {
         </label>
       )}
       <label className="block mb-4">
-        <span style={{ fontFamily: F.mono, fontSize: 9.5, color: T.accentSecondary, letterSpacing: 1 }}>ANNÉE *</span>
+        <span style={{ fontFamily: F.mono, fontSize: 9.5, color: T.accentSecondary, letterSpacing: 1 }}>{anneeObligatoire_(type) ? "ANNÉE *" : "ANNÉE (facultatif)"}</span>
         <input value={annee} onChange={(e) => setAnnee(e.target.value)} className="w-full mt-1.5 rounded-lg px-3 py-2.5 outline-none" style={{ background: T.surface, border: `1px solid ${T.line}`, fontFamily: F.mono, fontSize: 16, color: T.cream }} />
       </label>
       <SectionLabel>OÙ LE REGARDER</SectionLabel>
