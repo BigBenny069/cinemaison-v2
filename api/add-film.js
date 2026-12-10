@@ -182,8 +182,10 @@ export default async function handler(req, res) {
     }
   }
 
-  if (!titre || !annee || !plateforme || !type) {
-    return res.status(400).json({ error: "Titre, année, plateforme et type sont obligatoires" });
+  // L'année n'est obligatoire que pour un Film (séries, documentaires et
+  // spectacles peuvent être créés sans année).
+  if (!titre || !plateforme || !type || (type === "Film" && !annee)) {
+    return res.status(400).json({ error: type === "Film" ? "Titre, année, plateforme et type sont obligatoires" : "Titre, plateforme et type sont obligatoires" });
   }
 
   // NOUVEAU (03/09/2026) : si une URL Letterboxd est fournie à la
@@ -287,7 +289,7 @@ export default async function handler(req, res) {
 
     setField("ID", newId);
     setField("Titre", titre);
-    setField("Annee", annee);
+    setField("Annee", annee || "");
     setField("Plateforme", plateforme);
     setField("Type", type);
     // NOUVEAU (19/09/2026) -- Phase D. Optionnel : à la création, une
