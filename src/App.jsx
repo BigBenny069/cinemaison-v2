@@ -4488,7 +4488,24 @@ function RechercheScreen({ films, onOpen, onBack, onMenu, initialQuery, onQueryC
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
-    return films.map((f) => ({ film: f, match: matchFilm(f, query) })).filter((r) => r.match);
+    // Tri par pertinence (demandé par Ben, 13/12/2026) : titre exact, puis titre
+    // qui commence par la recherche, puis titre qui la contient, puis
+    // réalisateur, puis casting. À rang égal, l'ordre d'origine est conservé.
+    const q = normalizeSearch(query);
+    const rang = (r) => {
+      if (r.match.field === "titre") {
+        const t = normalizeSearch(r.film.titre).trim();
+        if (t === q.trim()) return 0;
+        return t.startsWith(q) ? 1 : 2;
+      }
+      return r.match.field === "realisateur" ? 3 : 4;
+    };
+    return films
+      .map((f) => ({ film: f, match: matchFilm(f, query) }))
+      .filter((r) => r.match)
+      .map((r, i) => ({ r, i, k: rang(r) }))
+      .sort((a, b) => a.k - b.k || a.i - b.i)
+      .map((x) => x.r);
   }, [films, query]);
 
   return (
