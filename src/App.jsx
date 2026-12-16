@@ -3907,7 +3907,7 @@ function FicheDetailScreen({ film: filmProp, onBack, onFilmUpdated, onDelete, on
             className="text-left"
             style={{ fontFamily: F.mono, fontSize: 11, color: T.accent, marginTop: 3, textDecoration: "underline", textUnderlineOffset: 3 }}
           >
-            également disponible sur {fichesAutresPlateformes.map(libelleFicheSoeur_).join(", ")}
+            également disponible sur {fichesAutresPlateformes.map((f) => libelleFicheSoeur_(f, film)).join(", ")}
           </button>
         )}
         {STATUT_DISPO_BADGE_V1[film.statutAcces] && (
@@ -4337,7 +4337,7 @@ function autresPlateformesPourFilm_(film, tousLesFilms) {
   tousLesFilms.forEach((f) => {
     if (f.id === film.id) return;
     if (!memeFilm_(f, film)) return;
-    if (ficheSoeurASignaler_(f, film)) trouvees.add(libelleFicheSoeur_(f));
+    if (ficheSoeurASignaler_(f, film)) trouvees.add(libelleFicheSoeur_(f, film));
   });
   return Array.from(trouvees);
 }
@@ -4364,17 +4364,28 @@ function chaineCanalLabel_(f) {
 }
 function ficheSoeurASignaler_(f, film) {
   if (!f || !film || f.id === film.id || !f.plateforme) return false;
-  if (!memePlateforme_(f, film)) return true;
-  if (!estCanalPlus_(film)) return false;
-  const a = chaineCanalLabel_(f);
-  const b = chaineCanalLabel_(film);
-  return !!a && !!b && a !== b;
+  // 16/12/2026 -- demandé par Ben (cas « Miskina, la pauvre » : 2 fiches Prime,
+  // aucun message) : une autre fiche du même film est TOUJOURS signalée, même
+  // sur la même plateforme. Sa durée n'est ajoutée au libellé que si elle est
+  // DIFFÉRENTE (version voulue, ex. Blade Runner 1h52 / 1h57 ; voir
+  // libelleFicheSoeur_). Les appelants ont déjà vérifié memeFilm_.
+  return true;
+}
+function dureeDifferente_(f, film) {
+  const m1 = Number(f && f.dureeMinutes), m2 = Number(film && film.dureeMinutes);
+  if (m1 > 0 && m2 > 0) return m1 !== m2;
+  const d1 = String((f && f.duree) || "").trim(), d2 = String((film && film.duree) || "").trim();
+  return !!d1 && !!d2 && d1 !== d2;
 }
 // Libellé court d'une fiche sœur : plateforme, et pour Canal+ la chaîne entre
 // parenthèses (sauf la chaîne CANAL+ elle-même, redondante).
-function libelleFicheSoeur_(f) {
+// 16/12/2026 : si la fiche sœur est sur la MÊME plateforme que la fiche
+// courante (`film`) ET de durée différente, on ajoute sa durée : « Prime Video · 1h57 ».
+function libelleFicheSoeur_(f, film) {
   const ch = chaineCanalLabel_(f);
-  return ch && ch !== "CANAL+" ? f.plateforme + " (" + ch + ")" : f.plateforme;
+  const base = ch && ch !== "CANAL+" ? f.plateforme + " (" + ch + ")" : f.plateforme;
+  if (film && memePlateforme_(f, film) && f.duree && dureeDifferente_(f, film)) return base + " · " + f.duree;
+  return base;
 }
 
 // NOUVEAU (28/10/2026) -- deux fiches (plateformes différentes) désignent-elles
