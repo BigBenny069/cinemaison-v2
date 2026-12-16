@@ -4364,16 +4364,12 @@ function chaineCanalLabel_(f) {
 }
 function ficheSoeurASignaler_(f, film) {
   if (!f || !film || f.id === film.id || !f.plateforme) return false;
-  // 16/12/2026 -- demandé par Ben : sur la MÊME plateforme, une autre fiche du
-  // même film n'est signalée que si sa durée est DIFFÉRENTE (version voulue,
-  // ex. Blade Runner 1h52 / 1h57), pour ne pas alourdir l'écran. Même durée =
-  // doublon, rien n'est affiché. Les appelants ont déjà vérifié memeFilm_.
-  if (!memePlateforme_(f, film)) return true;
-  if (dureeDifferente_(f, film)) return true;
-  if (!estCanalPlus_(film)) return false;
-  const a = chaineCanalLabel_(f);
-  const b = chaineCanalLabel_(film);
-  return !!a && !!b && a !== b;
+  // 16/12/2026 -- demandé par Ben (cas « Miskina, la pauvre » : 2 fiches Prime,
+  // aucun message) : une autre fiche du même film est TOUJOURS signalée, même
+  // sur la même plateforme. Sa durée n'est ajoutée au libellé que si elle est
+  // DIFFÉRENTE (version voulue, ex. Blade Runner 1h52 / 1h57 ; voir
+  // libelleFicheSoeur_). Les appelants ont déjà vérifié memeFilm_.
+  return true;
 }
 function dureeDifferente_(f, film) {
   const m1 = Number(f && f.dureeMinutes), m2 = Number(film && film.dureeMinutes);
@@ -4384,11 +4380,11 @@ function dureeDifferente_(f, film) {
 // Libellé court d'une fiche sœur : plateforme, et pour Canal+ la chaîne entre
 // parenthèses (sauf la chaîne CANAL+ elle-même, redondante).
 // 16/12/2026 : si la fiche sœur est sur la MÊME plateforme que la fiche
-// courante (`film`), on ajoute sa durée : « Prime Video (1h57) ».
+// courante (`film`) ET de durée différente, on ajoute sa durée : « Prime Video · 1h57 ».
 function libelleFicheSoeur_(f, film) {
   const ch = chaineCanalLabel_(f);
   const base = ch && ch !== "CANAL+" ? f.plateforme + " (" + ch + ")" : f.plateforme;
-  if (film && memePlateforme_(f, film) && f.duree) return base + " · " + f.duree;
+  if (film && memePlateforme_(f, film) && f.duree && dureeDifferente_(f, film)) return base + " · " + f.duree;
   return base;
 }
 
