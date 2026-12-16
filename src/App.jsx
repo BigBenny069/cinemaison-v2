@@ -4364,12 +4364,22 @@ function chaineCanalLabel_(f) {
 }
 function ficheSoeurASignaler_(f, film) {
   if (!f || !film || f.id === film.id || !f.plateforme) return false;
-  // 16/12/2026 -- demandé par Ben (cas « Miskina, la pauvre » : 2 fiches Prime,
-  // aucun message) : une autre fiche du même film est TOUJOURS signalée, même
-  // sur la même plateforme (et même chaîne). Les appelants ont déjà vérifié
-  // memeFilm_. La durée (voir libelleFicheSoeur_) distingue un doublon d'une
-  // version voulue (ex. Blade Runner 1h52 / 1h57).
-  return true;
+  // 16/12/2026 -- demandé par Ben : sur la MÊME plateforme, une autre fiche du
+  // même film n'est signalée que si sa durée est DIFFÉRENTE (version voulue,
+  // ex. Blade Runner 1h52 / 1h57), pour ne pas alourdir l'écran. Même durée =
+  // doublon, rien n'est affiché. Les appelants ont déjà vérifié memeFilm_.
+  if (!memePlateforme_(f, film)) return true;
+  if (dureeDifferente_(f, film)) return true;
+  if (!estCanalPlus_(film)) return false;
+  const a = chaineCanalLabel_(f);
+  const b = chaineCanalLabel_(film);
+  return !!a && !!b && a !== b;
+}
+function dureeDifferente_(f, film) {
+  const m1 = Number(f && f.dureeMinutes), m2 = Number(film && film.dureeMinutes);
+  if (m1 > 0 && m2 > 0) return m1 !== m2;
+  const d1 = String((f && f.duree) || "").trim(), d2 = String((film && film.duree) || "").trim();
+  return !!d1 && !!d2 && d1 !== d2;
 }
 // Libellé court d'une fiche sœur : plateforme, et pour Canal+ la chaîne entre
 // parenthèses (sauf la chaîne CANAL+ elle-même, redondante).
