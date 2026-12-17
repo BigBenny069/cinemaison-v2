@@ -3286,6 +3286,14 @@ function EditFilmScreen({ film, onCancel, onSaved }) {
   const [idCopie, setIdCopie] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  // 17/12/2026 -- demandé par Ben : bouton « Changer l'affiche » (lien d'image
+  // collé à la main, aperçu, écrit dans la colonne Affiche à l'enregistrement).
+  const [afficheOuverte, setAfficheOuverte] = useState(false);
+  const [afficheSaisie, setAfficheSaisie] = useState("");
+  const [afficheChoisie, setAfficheChoisie] = useState("");
+  const [apercuEtat, setApercuEtat] = useState("");
+  const afficheLien = afficheSaisie.trim();
+  const afficheLienValide = /^https:\/\//i.test(afficheLien);
 
   const lienTexte = lienPlateforme.trim();
   const lienCanalId = estCanal ? extraireCanalContentId_(lienTexte) : "";
@@ -3331,6 +3339,8 @@ function EditFilmScreen({ film, onCancel, onSaved }) {
       enFamille: tag === "En famille",
     };
 
+    if (afficheChoisie) fields.affiche = afficheChoisie;
+
     // Lien de la plateforme : n'écrit que si modifié et non vide (jamais
     // d'effacement par erreur ; les collecteurs le réécrivent de toute façon).
     if (lienTexte) {
@@ -3373,6 +3383,65 @@ function EditFilmScreen({ film, onCancel, onSaved }) {
         <span style={{ fontFamily: F.mono, fontSize: 9.5, color: T.accentSecondary, letterSpacing: 1 }}>{anneeObligatoire_(type) ? "ANNÉE *" : "ANNÉE (facultatif)"}</span>
         <input value={annee} onChange={(e) => setAnnee(e.target.value)} className="w-full mt-1.5 rounded-lg px-3 py-2.5 outline-none" style={{ background: T.surface, border: `1px solid ${T.line}`, fontFamily: F.mono, fontSize: 16, color: T.cream }} />
       </label>
+
+      <p className="mb-2" style={{ fontFamily: F.mono, fontSize: 9.5, letterSpacing: 1.2, color: T.accentSecondary }}>AFFICHE</p>
+      <div className="mb-5 rounded-lg p-2.5" style={{ background: T.surface, border: `1px solid ${T.line}` }}>
+        <div className="flex gap-3 items-center">
+          <Poster film={{ affiche: afficheChoisie || film.affiche, titre: film.titre }} className="flex-shrink-0" style={{ width: 48, height: 70, borderRadius: 4 }} />
+          <div className="flex-1 min-w-0">
+            <p style={{ fontFamily: F.mono, fontSize: 10.5, color: T.mutedDim }}>
+              {afficheChoisie ? "Nouvelle affiche (enregistrée avec le bouton du bas)" : "Affiche actuelle"}
+            </p>
+            {!afficheOuverte && (
+              <button type="button" onClick={() => setAfficheOuverte(true)} className="mt-2 rounded-md px-3 py-1.5"
+                style={{ border: `1px solid ${T.accent}`, fontFamily: F.mono, fontSize: 10.5, letterSpacing: 0.5, color: T.accent }}>
+                CHANGER L'AFFICHE
+              </button>
+            )}
+          </div>
+        </div>
+        {afficheOuverte && (
+          <div className="mt-3">
+            <span style={{ fontFamily: F.mono, fontSize: 9.5, color: T.mutedDim, letterSpacing: 1 }}>LIEN DE L'IMAGE</span>
+            <input
+              value={afficheSaisie}
+              onChange={(e) => { setAfficheSaisie(e.target.value); setApercuEtat(""); }}
+              placeholder="https://…"
+              inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              className="w-full mt-1.5 rounded-lg px-3 py-2.5 outline-none"
+              style={{ background: T.surfaceRaised, border: `1px solid ${T.line}`, fontFamily: F.mono, fontSize: 12, color: T.cream }}
+            />
+            {afficheLien && !afficheLienValide && (
+              <p className="mt-1.5" style={{ fontFamily: F.mono, fontSize: 10.5, color: T.alert }}>Le lien doit commencer par https://</p>
+            )}
+            {afficheLienValide && (
+              <div className="flex gap-3 items-center mt-3">
+                <img
+                  key={afficheLien}
+                  src={afficheLien}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  onLoad={() => setApercuEtat("ok")}
+                  onError={() => setApercuEtat("erreur")}
+                  style={{ width: 48, height: 70, objectFit: "cover", borderRadius: 4, background: T.surfaceRaised }}
+                />
+                <p style={{ fontFamily: F.mono, fontSize: 10.5, lineHeight: 1.5, color: apercuEtat === "erreur" ? T.alert : T.mutedDim }}>
+                  {apercuEtat === "ok" ? "Aperçu de la nouvelle affiche." : apercuEtat === "erreur" ? "Cette image ne s'affiche pas : le lien ne marche pas." : "Chargement de l'aperçu…"}
+                </p>
+              </div>
+            )}
+            <div className="flex gap-2 mt-3">
+              <button type="button" onClick={() => { setAfficheOuverte(false); setAfficheSaisie(""); setApercuEtat(""); }}
+                className="flex-1 rounded-lg py-2.5" style={{ background: T.surfaceRaised, fontFamily: F.mono, fontSize: 10.5, color: T.muted }}>ANNULER</button>
+              <button type="button"
+                onClick={() => { setAfficheChoisie(afficheLien); setAfficheOuverte(false); setAfficheSaisie(""); setApercuEtat(""); }}
+                disabled={!afficheLienValide || apercuEtat !== "ok"}
+                className="flex-1 rounded-lg py-2.5"
+                style={{ background: T.accent, fontFamily: F.mono, fontSize: 10.5, color: T.bg, opacity: afficheLienValide && apercuEtat === "ok" ? 1 : 0.4 }}>UTILISER CETTE AFFICHE</button>
+            </div>
+          </div>
+        )}
+      </div>
 
       <p className="mb-2" style={{ fontFamily: F.mono, fontSize: 9.5, letterSpacing: 1.2, color: T.accentSecondary }}>CATÉGORIE</p>
       <div className="flex gap-2 flex-wrap mb-5">
