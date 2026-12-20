@@ -64,11 +64,11 @@ function pageSupprimer(req, res) {
       TON AVIS SUR CE FILM (AFFINE LES SUGGESTIONS)
     </p>
     <div id="avis" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">
-      <button type="button" class="avis-b" data-v="1" aria-pressed="false"><span class="e">👎</span><span class="l">J'aime pas</span><span class="r">0,5 – 1,5 ★</span></button>
-      <button type="button" class="avis-b" data-v="2" aria-pressed="false"><span class="e">😐</span><span class="l">Neutre</span><span class="r">2 – 2,5 ★</span></button>
-      <button type="button" class="avis-b" data-v="3" aria-pressed="false"><span class="e">🙂</span><span class="l">J'aime bien</span><span class="r">3 – 3,5 ★</span></button>
-      <button type="button" class="avis-b" data-v="4" aria-pressed="false"><span class="e">😍</span><span class="l">J'adore</span><span class="r">4 – 4,5 ★</span></button>
-      <button type="button" class="avis-b" data-v="5" aria-pressed="false"><span class="e">🤩</span><span class="l">J'adore++</span><span class="r">5 ★</span></button>
+      <button type="button" class="avis-b" data-v="1" aria-pressed="false"><span class="e">👎</span><span class="l">J'aime pas</span><span class="r">0,5 – 1 ★</span></button>
+      <button type="button" class="avis-b" data-v="2" aria-pressed="false"><span class="e">😐</span><span class="l">Neutre</span><span class="r">1,5 – 2 ★</span></button>
+      <button type="button" class="avis-b" data-v="3" aria-pressed="false"><span class="e">🙂</span><span class="l">J'aime bien</span><span class="r">2,5 – 3 ★</span></button>
+      <button type="button" class="avis-b" data-v="4" aria-pressed="false"><span class="e">😍</span><span class="l">J'adore</span><span class="r">3,5 – 4 ★</span></button>
+      <button type="button" class="avis-b" data-v="5" aria-pressed="false"><span class="e">🤩</span><span class="l">Coup de cœur</span><span class="r">4,5 – 5 ★</span></button>
     </div>
     <button type="button" class="avis-b" id="pasvu" data-v="0" aria-pressed="true" style="width:100%;flex-direction:row;justify-content:center;gap:8px;margin:8px 0 18px;padding:10px">
       <span class="e" style="font-size:16px">🚫</span><span class="l" style="font-size:12px">Pas vu : ne pas influencer les suggestions</span>

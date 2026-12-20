@@ -3554,16 +3554,18 @@ function EditFilmScreen({ film, onCancel, onSaved }) {
 /* NOUVEAU (19/10/2026) -- avis de Ben sur un film : 5 niveaux, utilisés pour
    affiner les suggestions ("Pour toi"). Donné à la suppression d'une fiche
    ou depuis le bouton "Mon avis" d'une fiche gardée. 2 = Neutre, sans effet. */
-/* MODIFIÉ (27/10/2026) -- chaque avis reprend une tranche de notes Letterboxd
-   (choix de Ben) : 0,5-1,5 / 2-2,5 / 3-3,5 / 4-4,5 / 5. "notes" = les demi-étoiles
-   de la tranche (la largeur de la barre en dépend : 3, 2, 2, 2, 1). Doit rester
-   identique à conversionNoteLetterboxdV1_ (Apps Script, 28_IMPORT_LETTERBOXD.js). */
+/* MODIFIÉ (20/12/2026) -- nouvelle échelle voulue par Ben : 5 niveaux de 2
+   demi-étoiles chacun (0,5-1 / 1,5-2 / 2,5-3 / 3,5-4 / 4,5-5), donc 5 segments de
+   même largeur ; le niveau 5 s'appelle « Coup de cœur ». Les avis déjà donnés
+   gardent leur niveau (1 à 5) : seule la tranche affichée change. Doit rester
+   identique à conversionNoteLetterboxdV1_ (Apps Script, 28_IMPORT_LETTERBOXD.js)
+   et à api/confirm.js. */
 const AVIS_NIVEAUX = [
-  { v: 1, emoji: "👎", label: "J'aime pas", notes: [0.5, 1, 1.5], plage: "0,5 – 1,5 ★" },
-  { v: 2, emoji: "😐", label: "Neutre", notes: [2, 2.5], plage: "2 – 2,5 ★" },
-  { v: 3, emoji: "🙂", label: "J'aime bien", notes: [3, 3.5], plage: "3 – 3,5 ★" },
-  { v: 4, emoji: "😍", label: "J'adore", notes: [4, 4.5], plage: "4 – 4,5 ★" },
-  { v: 5, emoji: "🤩", label: "J'adore++", notes: [5], plage: "5 ★" },
+  { v: 1, emoji: "👎", label: "J'aime pas", notes: [0.5, 1], plage: "0,5 – 1 ★" },
+  { v: 2, emoji: "😐", label: "Neutre", notes: [1.5, 2], plage: "1,5 – 2 ★" },
+  { v: 3, emoji: "🙂", label: "J'aime bien", notes: [2.5, 3], plage: "2,5 – 3 ★" },
+  { v: 4, emoji: "😍", label: "J'adore", notes: [3.5, 4], plage: "3,5 – 4 ★" },
+  { v: 5, emoji: "🤩", label: "Coup de cœur", notes: [4.5, 5], plage: "4,5 – 5 ★" },
 ];
 
 // Étoiles Letterboxd d'une tranche : partie basse pleine, reste de la tranche pâle.
@@ -3586,11 +3588,11 @@ function AvisEtoiles({ niveau, color }) {
 }
 
 /* Jauge d'avis (rendu "D1", 27/10/2026) : 5 visages au-dessus d'une barre dont
-   chaque segment a la largeur de sa tranche Letterboxd ; sous la barre, les notes
+   chaque segment couvre 2 demi-étoiles Letterboxd ; sous la barre, les notes
    de la tranche choisie ressortent en gras. */
 function AvisChoix({ value, onChange, disabled, pasVu }) {
   const couleurs = { 1: T.alert, 2: T.muted, 3: T.accentSecondary, 4: T.accent, 5: T.gold };
-  const colonnes = "3fr 2fr 2fr 2fr 1fr";
+  const colonnes = "repeat(5, 1fr)";
   const choisi = value ? AVIS_NIVEAUX[value - 1] : null;
   const couleurChoisie = choisi ? couleurs[choisi.v] : T.mutedDim;
   return (
