@@ -11,7 +11,7 @@ export const EXPOSED_COLUMNS = [
   "StatutAcces", "TypeConfirme",
   "Genre", "GenrePrincipal", "Benoit", "Romy", "À deux", "En famille",
   "Affiche", "NoteTMDb", "Casting", "Réalisateur", "Synopsis",
-  "NoteLetterboxd", "VotesLetterboxd", "URLLetterboxd", "DateDisponibiliteAuto",
+  "NoteLetterboxd", "VotesLetterboxd", "URLLetterboxd", "DateDisponibiliteAuto", "HeureDisponibiliteAuto",
   "URLBandeAnnonce", "TMDbID", "TMDbSerie", "IMDbID", "CanalContentId", "URLPlateforme",
   "TitreOriginal", "Langue",
 ];
@@ -149,7 +149,7 @@ export const HEADER_TO_CAMEL = {
   Affiche: "affiche", NoteTMDb: "noteTMDb", Casting: "casting",
   Réalisateur: "realisateur", Synopsis: "synopsis",
   NoteLetterboxd: "noteLetterboxd", VotesLetterboxd: "votesLetterboxd",
-  URLLetterboxd: "urlLetterboxd", DateDisponibiliteAuto: "dateAuto",
+  URLLetterboxd: "urlLetterboxd", DateDisponibiliteAuto: "dateAuto", HeureDisponibiliteAuto: "heureAuto",
   TMDbID: "tmdbId", TMDbSerie: "tmdbSerie", IMDbID: "imdbId",
   CanalContentId: "canalContentId", URLPlateforme: "urlPlateforme",
   TitreOriginal: "titreOriginal", Langue: "langue",
