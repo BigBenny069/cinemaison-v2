@@ -749,6 +749,8 @@ const CANAL_CHAINES_V1 = {
   "50027": { label: "FRANCE.TV", slug: "francetv" },
   // Ajouté le 13/11/2026 (signalé par le mail "écarts avec Ma Liste" : FILM1497 Good Bye Lenin !).
   "50073": { label: "FRANCE.TV", slug: "francetv" },
+  // Ajouté le 22/12/2026 (FILM1717 La Valse des pantins, FILM1718 Brazil : Canal+ affiche France.tv).
+  "50615": { label: "FRANCE.TV", slug: "francetv" },
   "50035": { label: "M6/M6+", slug: "m6" },
   "50049": { label: "PARIS PREMIÈRE", slug: "parispremiere" },
   "50055": { label: "SÉRIE CLUB", slug: "serieclub" },
