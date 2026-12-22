@@ -3408,10 +3408,11 @@ function EditFilmScreen({ film, onCancel, onSaved }) {
             <input
               value={afficheSaisie}
               onChange={(e) => { setAfficheSaisie(e.target.value); setApercuEtat(""); }}
+              // 22/12/2026 : texte à 16 px (12 avant) -- sous 16 px, iPhone zoome sur le champ au toucher.
               placeholder="https://…"
               inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               className="w-full mt-1.5 rounded-lg px-3 py-2.5 outline-none"
-              style={{ background: T.surfaceRaised, border: `1px solid ${T.line}`, fontFamily: F.mono, fontSize: 12, color: T.cream }}
+              style={{ background: T.surfaceRaised, border: `1px solid ${T.line}`, fontFamily: F.mono, fontSize: 16, color: T.cream }}
             />
             {afficheLien && !afficheLienValide && (
               <p className="mt-1.5" style={{ fontFamily: F.mono, fontSize: 10.5, color: T.alert }}>Le lien doit commencer par https://</p>
