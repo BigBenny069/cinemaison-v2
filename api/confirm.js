@@ -237,6 +237,25 @@ function pageAjouter(req, res) {
           });
           const corps = await reponse.json().catch(() => ({}));
           if (reponse.ok) {
+            // 23/12/2026 -- on mémorise aussi ce titre comme « traité » (même lien que
+            // « Fusionner », vers la fiche qui vient d'être créée) : sans ça le mail
+            // d'écarts du lendemain le proposait encore à l'ajout tant qu'aucun
+            // contrôle n'avait repassé. Meilleur effort : un échec ici ne bloque rien.
+            if (corps.id) {
+              try {
+                await fetch("/api/streaming-ignores", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    password: ${JSON.stringify(pw)},
+                    titre: ${JSON.stringify(titre)},
+                    plateforme: ${JSON.stringify(plateforme)},
+                    type: "ALIAS",
+                    idCible: corps.id,
+                  }),
+                });
+              } catch (e) { /* sans gravité */ }
+            }
             bouton.textContent = "Ajouté (" + corps.id + ")";
             statut.textContent = "C'est bon, la fiche a été créée. Tu peux fermer cette page.";
           } else {
