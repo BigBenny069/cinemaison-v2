@@ -13,7 +13,7 @@ export const EXPOSED_COLUMNS = [
   "Affiche", "NoteTMDb", "Casting", "Réalisateur", "Synopsis",
   "NoteLetterboxd", "VotesLetterboxd", "URLLetterboxd", "DateDisponibiliteAuto", "HeureDisponibiliteAuto",
   "URLBandeAnnonce", "TMDbID", "TMDbSerie", "IMDbID", "CanalContentId", "URLPlateforme",
-  "TitreOriginal", "Langue",
+  "TitreOriginal", "Langue", "DateArrivee",
 ];
 
 // V1.1 (08/09/2026) : mode léger (?leger=1) utilisé par prime.js, qui
@@ -152,7 +152,7 @@ export const HEADER_TO_CAMEL = {
   URLLetterboxd: "urlLetterboxd", DateDisponibiliteAuto: "dateAuto", HeureDisponibiliteAuto: "heureAuto",
   TMDbID: "tmdbId", TMDbSerie: "tmdbSerie", IMDbID: "imdbId",
   CanalContentId: "canalContentId", URLPlateforme: "urlPlateforme",
-  TitreOriginal: "titreOriginal", Langue: "langue",
+  TitreOriginal: "titreOriginal", Langue: "langue", DateArrivee: "dateArrivee",
   URLBandeAnnonce: "urlBandeAnnonce",
 };
 
