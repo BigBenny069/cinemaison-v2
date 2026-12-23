@@ -559,6 +559,30 @@ function computeExpiryDays(film) {
   return days;
 }
 
+// NOUVEAU (23/12/2026) -- rangée « Vient d'arriver » : un film arrivé depuis moins de
+// 72 h (aujourd'hui, hier, avant-hier). Le jour d'arrivée vient de la colonne DateArrivee
+// (écrite par le contrôle Prime quand « Bientôt disponible » devient disponible) ; tant que
+// le contrôle n'a pas repassé, la fiche est encore « Bientôt disponible » et c'est sa date
+// d'arrivée prévue qui sert (déjà passée ou égale à aujourd'hui).
+const VIENT_DARRIVER_JOURS_MAX_V1 = 2;
+function joursDepuisArrivee_(film) {
+  const reelle = parseDateFR(film.dateArrivee);
+  if (reelle) return -daysUntil(reelle);
+  if (film.statutAcces === "Bientôt disponible") {
+    const j = computeExpiryDays(film);
+    if (j != null && j <= 0) return -j;
+  }
+  return null;
+}
+function estVientDArriver_(film) {
+  if (film.statutAcces === "Indispo") return false;
+  const j = joursDepuisArrivee_(film);
+  return j != null && j >= 0 && j <= VIENT_DARRIVER_JOURS_MAX_V1;
+}
+function libelleArrivee_(j) {
+  return j === 0 ? "AUJOURD'HUI" : j === 1 ? "HIER" : `IL Y A ${j} J`;
+}
+
 // Urgence visuelle : rouge vif si ≤2 jours, orange si ≤5 jours, sinon on
 // garde la couleur habituelle du thème (retourne null -> l'appelant garde
 // son T.accent/T.alert d'origine). Couleurs volontairement fixes plutôt
@@ -1576,14 +1600,17 @@ function tirerSuggestionNetflix_(pool, exclure) {
   return pondere[Math.floor(Math.random() * pondere.length)];
 }
 
-function NfTile({ film, onOpen, largeur = 112, hauteur = 168 }) {
-  const jours = computeExpiryDays(film);
+function NfTile({ film, onOpen, largeur = 112, hauteur = 168, etiquetteArrivee }) {
+  const jours = etiquetteArrivee ? null : computeExpiryDays(film);
   const arrivee = film.statutAcces === "Bientôt disponible";
   return (
     <button onClick={() => onOpen(film)} className="flex-shrink-0 text-left" style={{ width: largeur }} aria-label={film.titre}>
       <div className="relative overflow-hidden" style={{ width: largeur, height: hauteur, borderRadius: 4 }}>
         <Poster film={film} className="w-full h-full" />
         <TagPastille_ film={film} petit />
+        {etiquetteArrivee && (
+          <span className="absolute left-0 right-0 bottom-0 text-center" style={{ fontFamily: F.serif, background: ARRIVEE_COULEUR_V1, color: "#fff", fontSize: 10, fontWeight: 800, padding: "2px 0" }}>{etiquetteArrivee}</span>
+        )}
         {jours != null && jours >= 0 && (
           <span className="absolute left-0 right-0 bottom-0 text-center" style={{ fontFamily: F.serif, background: arrivee ? ARRIVEE_COULEUR_V1 : (urgencyColor_(jours) || T.accent), color: "#fff", fontSize: 10, fontWeight: 800, padding: "2px 0" }}>
             <Jx_ signe={arrivee ? "J+" : "J-"} days={jours} />
@@ -1678,7 +1705,11 @@ function AccueilNetflix({ films, onOpen, onSearch, onMenu, onNavigate, nbAccueil
   const soirLabel = (m) => (m % 60 === 0 ? `${m / 60}h` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`);
   const derniers = useMemo(() => [...base].reverse().slice(0, nbAccueil), [base, nbAccueil]);
   const bientotDispo = useMemo(
-    () => [...base].reverse().filter((f) => f.statutAcces === "Bientôt disponible").slice(0, nbAccueil),
+    () => [...base].reverse().filter((f) => f.statutAcces === "Bientôt disponible" && !estVientDArriver_(f)).slice(0, nbAccueil),
+    [base, nbAccueil]
+  );
+  const vientDArriverNf = useMemo(
+    () => base.filter(estVientDArriver_).sort((a, b) => joursDepuisArrivee_(a) - joursDepuisArrivee_(b)).slice(0, nbAccueil),
     [base, nbAccueil]
   );
 
@@ -1813,6 +1844,11 @@ function AccueilNetflix({ films, onOpen, onSearch, onMenu, onNavigate, nbAccueil
           {derniers.map((f) => <NfTile key={f.id} film={f} onOpen={onOpen} />)}
         </NfRail>
       )}
+      {vientDArriverNf.length > 0 && (
+        <NfRail titre="Vient d'arriver" onMore={() => onNavigate({ name: "biblio", params: { type: "Film" } })}>
+          {vientDArriverNf.map((f) => <NfTile key={f.id} film={f} onOpen={onOpen} etiquetteArrivee={libelleArrivee_(joursDepuisArrivee_(f))} />)}
+        </NfRail>
+      )}
       {bientotDispo.length > 0 && (
         <NfRail titre="Bientôt disponible" onMore={() => onNavigate({ name: "biblio", params: { type: "Bientôt disponible" } })}>
           {bientotDispo.map((f) => <NfTile key={f.id} film={f} onOpen={onOpen} />)}
@@ -1905,7 +1941,11 @@ function AccueilScreen({ films, onOpen, onSearch, onMenu, onAdd, onNavigate, nbA
   // automatiquement par le contrôle Prime (voir 11_CONTROLE_PRIME_OFFICIEL.gs).
   // Les plus récemment repérés d'abord (même logique que "derniers").
   const bientotDisponible = useMemo(() => {
-    return [...films].reverse().filter((f) => f.statutAcces === "Bientôt disponible").slice(0, nbAccueil);
+    return [...films].reverse().filter((f) => f.statutAcces === "Bientôt disponible" && !estVientDArriver_(f)).slice(0, nbAccueil);
+  }, [films, nbAccueil]);
+  // NOUVEAU (23/12/2026) -- « Vient d'arriver » : films disponibles depuis moins de 72 h.
+  const vientDArriver = useMemo(() => {
+    return films.filter(estVientDArriver_).sort((a, b) => joursDepuisArrivee_(a) - joursDepuisArrivee_(b)).slice(0, nbAccueil);
   }, [films, nbAccueil]);
 
   // "Ce soir on a X minutes" — filtre optionnel de durée pour la
@@ -2645,6 +2685,39 @@ function AccueilScreen({ films, onOpen, onSearch, onMenu, onAdd, onNavigate, nbA
                             <span className="absolute top-1.5 right-1.5" style={{ background: "rgba(0,0,0,0.65)", border: `1px solid ${couleur}`, color: couleur, fontFamily: F.mono, fontWeight: 700, fontSize: 7.5, padding: "2px 5px", borderRadius: 4, letterSpacing: 0.2 }}>{info.label}</span>
                           );
                         })()}
+                      </div>
+                      <p className="truncate mt-1.5" style={{ fontFamily: F.serif, fontWeight: 700, fontSize: 11, color: T.cream }}>{f.titre}</p>
+                      <p style={{ fontFamily: F.mono, fontSize: 8.5, color: T.muted, marginTop: 2 }}>
+                        {f.plateforme}{f.duree ? ` · ${f.duree}` : ""}
+                        {noteAffichable_(f) && !tagInfo_(f) && (
+                          <> · <NoteInline film={f} /></>
+                        )}
+                      </p>
+                      {tagInfo_(f) && <LigneNoteTag_ film={f} />}
+                        {autresPlateformesPourFilm_(f, films).length > 0 && (
+                          <p className="truncate" style={{ fontFamily: F.mono, fontSize: 9, color: T.accent, marginTop: 1 }}>+ aussi sur {autresPlateformesPourFilm_(f, films).join(", ")}</p>
+                        )}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+
+          {vientDArriver.length > 0 && (
+            <>
+              <SectionTitle icon={Rocket} onMore={() => onNavigate({ name: "biblio", params: { type: "Film" } })}>VIENT D'ARRIVER</SectionTitle>
+              <div className="flex items-start gap-3 px-4 overflow-x-auto mb-3 pb-3">
+                {vientDArriver.map((f) => {
+                  const joursArrivee = joursDepuisArrivee_(f);
+                  return (
+                    <button key={f.id} onClick={() => onOpen(f)} className="flex-shrink-0 text-left" style={{ width: 108 }}>
+                      <div className="relative overflow-hidden" style={{ height: 152, borderRadius: 8 }}>
+                        <Poster film={f} className="w-full h-full" style={{ objectFit: "cover" }} />
+<TagPastille_ film={f} />
+                        {joursArrivee != null && (
+                          <span className="absolute top-1.5 left-1.5" style={{ background: ARRIVEE_COULEUR_V1, color: "#fff", fontFamily: F.serif, fontWeight: 800, fontSize: 8, padding: "2px 6px", borderRadius: 4 }}>{libelleArrivee_(joursArrivee)}</span>
+                        )}
                       </div>
                       <p className="truncate mt-1.5" style={{ fontFamily: F.serif, fontWeight: 700, fontSize: 11, color: T.cream }}>{f.titre}</p>
                       <p style={{ fontFamily: F.mono, fontSize: 8.5, color: T.muted, marginTop: 2 }}>
