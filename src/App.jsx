@@ -6982,10 +6982,11 @@ function SuggestionsScreen({ onBack, onMenu, onAdded }) {
       </div>
 
       <div className="flex items-center gap-2 mb-4">
+        {/* 24/12/2026 : champ à 16 px (12 px faisait zoomer l'iPhone au toucher). */}
         <span style={{ fontFamily: F.mono, fontSize: 10, color: T.mutedDim, letterSpacing: 0.4 }}>DANS LE MAIL : PAR PLATEFORME ET PAR PARTIE</span>
         <input value={saisie} onChange={(e) => setSaisie(e.target.value.replace(/[^\d]/g, ""))} onBlur={validerNombre}
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} inputMode="numeric"
-          className="rounded-lg text-center" style={{ width: 52, padding: "4px 0", background: T.surface, border: `1px solid ${T.line}`, color: T.cream, fontFamily: F.mono, fontSize: 12 }} />
+          className="rounded-lg text-center" style={{ width: 52, padding: "4px 0", background: T.surface, border: `1px solid ${T.line}`, color: T.cream, fontFamily: F.mono, fontSize: 16 }} />
       </div>
 
       {erreur && <p style={{ fontFamily: F.serif, fontSize: 13, color: T.accent }}>Impossible de charger : {erreur}</p>}
