@@ -559,6 +559,21 @@ function computeExpiryDays(film) {
   return days;
 }
 
+// NOUVEAU (27/12/2026) -- départs du même jour classés par HEURE. Le tri par jour laissait deux
+// films qui partent le même jour dans un ordre quelconque, même quand l'heure de départ est
+// connue (colonne HeureDisponibiliteAuto : "19h20", "vers 19h", "23h59"). Renvoie les minutes
+// depuis minuit ; sans heure connue (ou date saisie à la main, qui n'a pas d'heure) : 1440,
+// donc après les films dont l'heure est connue. À utiliser seulement pour départager des
+// films qui partent le même jour.
+function heureDepartMin_(film) {
+  if (!film || film.dateManuelle) return 1440;
+  const m = String(film.heureAuto || "").match(/(\d{1,2})\s*h\s*(\d{2})?/i);
+  if (!m) return 1440;
+  const h = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  return h > 23 || min > 59 ? 1440 : h * 60 + min;
+}
+
 // NOUVEAU (23/12/2026) -- rangée « Vient d'arriver » : un film arrivé depuis moins de
 // 72 h (aujourd'hui, hier, avant-hier). Le jour d'arrivée vient de la colonne DateArrivee
 // (écrite par le contrôle Prime quand « Bientôt disponible » devient disponible) ; tant que
@@ -1679,7 +1694,7 @@ function AccueilNetflix({ films, onOpen, onSearch, onMenu, onNavigate, nbAccueil
       .filter((f) => f.statutAcces !== "Bientôt disponible")
       .map((f) => ({ f, j: computeExpiryDays(f) }))
       .filter((x) => x.j != null && x.j >= 0)
-      .sort((a, b) => a.j - b.j)
+      .sort((a, b) => a.j - b.j || heureDepartMin_(a.f) - heureDepartMin_(b.f))
       .slice(0, nbAccueil)
       .map((x) => x.f),
     [base, nbAccueil]
@@ -1691,7 +1706,7 @@ function AccueilNetflix({ films, onOpen, onSearch, onMenu, onNavigate, nbAccueil
       .filter((f) => f.type === "Film" && f.statutAcces !== "Bientôt disponible")
       .map((f) => ({ f, m: parseDureeMinutes(f.duree), j: computeExpiryDays(f) }))
       .filter((x) => x.m != null && x.m <= soirMax)
-      .sort((a, b) => (a.j != null && a.j >= 0 ? a.j : 99999) - (b.j != null && b.j >= 0 ? b.j : 99999) || a.m - b.m)
+      .sort((a, b) => (a.j != null && a.j >= 0 ? a.j : 99999) - (b.j != null && b.j >= 0 ? b.j : 99999) || heureDepartMin_(a.f) - heureDepartMin_(b.f) || a.m - b.m)
       .map((x) => x.f);
   }, [base, soirMax]);
   const surprendsMoi = () => {
@@ -1923,7 +1938,7 @@ function AccueilScreen({ films, onOpen, onSearch, onMenu, onAdd, onNavigate, nbA
       .filter((f) => f.statutAcces !== "Bientôt disponible")
       .map((f) => ({ f, days: computeExpiryDays(f) }))
       .filter((x) => x.days != null && x.days >= 0)
-      .sort((a, b) => a.days - b.days)
+      .sort((a, b) => a.days - b.days || heureDepartMin_(a.f) - heureDepartMin_(b.f))
       .slice(0, nbAccueil)
       .map((x) => x.f);
   }, [films, nbAccueil]);
@@ -5073,7 +5088,7 @@ function AlertesListe({ films, field, onOpen }) {
         return { f, days, date, raw };
       })
       .filter((x) => x.days != null && x.days >= 0)
-      .sort((a, b) => a.date - b.date);
+      .sort((a, b) => a.date - b.date || heureDepartMin_(a.f) - heureDepartMin_(b.f));
 
     const m = [];
     list.forEach((item) => {
@@ -5304,6 +5319,7 @@ function AlertesCalendrier({ films, onOpen }) {
       const d = date.getDate();
       (map[d] = map[d] || []).push(f);
     });
+    Object.keys(map).forEach((d) => map[d].sort((a, b) => heureDepartMin_(a) - heureDepartMin_(b)));
     return map;
   }, [films, year, month]);
 
@@ -6029,7 +6045,7 @@ function ExplorerScreen({ films, initialGenre, initialPerson, onOpen, onBack, on
       const d = computeExpiryDays(f);
       return d == null || d < 0 ? Infinity : d;
     };
-    if (sort === "depart") arr.sort((a, b) => (joursDepart(a) - joursDepart(b)) || parTitre(a, b));
+    if (sort === "depart") arr.sort((a, b) => (joursDepart(a) - joursDepart(b)) || (heureDepartMin_(a) - heureDepartMin_(b)) || parTitre(a, b));
     else if (sort === "note") arr.sort((a, b) => ((parseRating(b.noteLetterboxd) ?? -1) - (parseRating(a.noteLetterboxd) ?? -1)) || parTitre(a, b));
     else if (sort === "recent") arr.sort((a, b) => ((Number(b.annee) || 0) - (Number(a.annee) || 0)) || parTitre(a, b));
     else if (sort === "court") arr.sort((a, b) => ((parseDureeMinutes(a.duree) ?? 99999) - (parseDureeMinutes(b.duree) ?? 99999)) || parTitre(a, b));
@@ -8039,7 +8055,7 @@ export default function App() {
       .map((f) => ({ f, days: computeExpiryDays(f) }))
       .filter((x) => x.days != null && x.days >= 0 && x.days <= seuil);
     if (urgents.length === 0) { setLastNotifDate_(todayKey); return; }
-    urgents.sort((a, b) => a.days - b.days);
+    urgents.sort((a, b) => a.days - b.days || heureDepartMin_(a.f) - heureDepartMin_(b.f));
     const titres = urgents.slice(0, 3).map((x) => x.f.titre).join(", ");
     const suffix = urgents.length > 3 ? ` (+${urgents.length - 3} autres)` : "";
     try {
