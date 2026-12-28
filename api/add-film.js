@@ -83,7 +83,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Méthode non autorisée" });
   }
 
-  const { password, titre, annee, plateforme, type, statutAcces, dateManuelle, urlLetterboxd, tmdbId, tmdbSerie, duree } = req.body || {};
+  const { password, titre, annee, plateforme, type, statutAcces, dateManuelle, urlLetterboxd, tmdbId, tmdbSerie, duree, canalContentId, urlPlateforme } = req.body || {};
 
   if (password !== process.env.ADD_FILM_PASSWORD) {
     return res.status(401).json({ error: "Mot de passe incorrect" });
@@ -303,6 +303,13 @@ export default async function handler(req, res) {
     // même film (ex. 1h52 / 1h57). Écrite à la création : l'enrichissement ne remplace
     // jamais une durée déjà présente, et les collecteurs s'en servent pour départager.
     if (/^\d{1,2}h\d{0,2}$/.test(String(duree || ""))) setField("Duree", String(duree));
+    // NOUVEAU (28/12/2026) -- lien Canal+ de la fiche, facultatif, collé par Ben à
+    // l'ajout d'un film Canal+ : identifiant (chiffres_chiffres) et adresse de la page,
+    // pour que le contrôle des dates Canal+ retrouve la fiche sans recherche.
+    if (String(plateforme).toUpperCase() === "CANAL+" && /^\d+_\d+$/.test(String(canalContentId || ""))) {
+      setField("CanalContentId", String(canalContentId));
+      if (/^https:\/\/www\.canalplus\.com\//i.test(String(urlPlateforme || ""))) setField("URLPlateforme", String(urlPlateforme));
+    }
     if (letterboxdUrlFinale) setField("URLLetterboxd", letterboxdUrlFinale);
     if (letterboxdNote) setField("NoteLetterboxd", letterboxdNote);
     if (letterboxdVotes) setField("VotesLetterboxd", letterboxdVotes);

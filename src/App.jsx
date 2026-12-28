@@ -6306,6 +6306,8 @@ function AjouterScreen({ onBack, onAdded, onMenu }) {
   const [plateforme, setPlateforme] = useState("");
   const [dateManuelle, setDateManuelle] = useState("");
   const [urlLetterboxd, setUrlLetterboxd] = useState("");
+  // 28/12/2026 -- demandé par Ben : lien Canal+ de la fiche, facultatif, à l'ajout d'un film Canal+.
+  const [lienCanal, setLienCanal] = useState("");
   // NOUVEAU (19/09/2026) -- Phase D (Étape 5). "Inclus" par défaut --
   // la quasi-totalité des ajouts manuels sont des choses qu'on
   // s'apprête à regarder, pas des VOD/Indispo/Bientôt disponible
@@ -6387,7 +6389,13 @@ function AjouterScreen({ onBack, onAdded, onMenu }) {
   // (identifiant de série, à ne pas lire comme un identifiant de film).
   const [tmdbSeriePicked, setTmdbSeriePicked] = useState(false);
   const titreFinal = (tmdbIdPicked && titreAffiche.trim()) ? titreAffiche.trim() : titre.trim();
-  const canSubmit = titreFinal && (annee.trim() || !anneeObligatoire_(type)) && plateforme;
+  const estCanalAjout = (plateforme || "").toUpperCase() === "CANAL+";
+  const lienCanalTexte = lienCanal.trim();
+  const lienCanalId = estCanalAjout ? extraireCanalContentId_(lienCanalTexte) : "";
+  const lienCanalErreur = (estCanalAjout && lienCanalTexte && lienCanalId === null)
+    ? "Lien Canal+ non reconnu : colle l'adresse de la page du film (elle contient « /h/12345678_50889 »)."
+    : null;
+  const canSubmit = titreFinal && (annee.trim() || !anneeObligatoire_(type)) && plateforme && !lienCanalErreur;
 
   const pickTmdbResult = (r) => {
     setTitre(r.titre);
@@ -6502,7 +6510,7 @@ function AjouterScreen({ onBack, onAdded, onMenu }) {
     if (!canSubmit) return;
     setSaving(true);
     setError(null);
-    const result = await apiWrite("/api/add-film", { titre: titreFinal, tmdbId: tmdbIdPicked || ((type !== "Série" && tmdbIdLb) ? tmdbIdLb : undefined), tmdbSerie: (tmdbIdPicked && tmdbSeriePicked) ? true : undefined, annee: annee.trim(), plateforme, type, statutAcces: statutAcces !== "Inclus" ? statutAcces : undefined, dateManuelle: dateManuelle.trim() || undefined, urlLetterboxd: urlLetterboxd.trim() || undefined });
+    const result = await apiWrite("/api/add-film", { titre: titreFinal, tmdbId: tmdbIdPicked || ((type !== "Série" && tmdbIdLb) ? tmdbIdLb : undefined), tmdbSerie: (tmdbIdPicked && tmdbSeriePicked) ? true : undefined, annee: annee.trim(), plateforme, type, statutAcces: statutAcces !== "Inclus" ? statutAcces : undefined, dateManuelle: dateManuelle.trim() || undefined, urlLetterboxd: urlLetterboxd.trim() || undefined, canalContentId: lienCanalId || undefined, urlPlateforme: lienCanalId ? (/^https?:\/\//i.test(lienCanalTexte) ? lienCanalTexte : urlCanalPlusFiche_(lienCanalId, type)) : undefined });
     setSaving(false);
     if (!result.ok) {
       setError(result.error || "Impossible d'ajouter ce film");
@@ -6667,6 +6675,21 @@ function AjouterScreen({ onBack, onAdded, onMenu }) {
           </a>
         )}
       </label>
+      {estCanalAjout && (
+        <label className="block mb-5">
+          <span style={{ fontFamily: F.mono, fontSize: 9.5, color: T.mutedDim, letterSpacing: 1 }}>LIEN CANAL+ DE LA FICHE (page du film)</span>
+          <input value={lienCanal} onChange={(e) => setLienCanal(e.target.value)}
+            placeholder="https://www.canalplus.com/cinema/…/h/41998099_50889"
+            className="w-full mt-1.5 rounded-lg px-3 py-2.5 outline-none"
+            style={{ background: T.surface, border: `1px solid ${lienCanalErreur ? T.alert : T.line}`, fontFamily: F.mono, fontSize: 16, color: T.cream }} />
+          {lienCanalErreur && (
+            <p className="mt-1.5" style={{ fontFamily: F.mono, fontSize: 10.5, color: T.alert }}>{lienCanalErreur}</p>
+          )}
+          {lienCanalId && (
+            <p className="mt-1.5" style={{ fontFamily: F.mono, fontSize: 10.5, color: T.mutedDim }}>Identifiant lu : {lienCanalId}.</p>
+          )}
+        </label>
+      )}
       {error && (
         <div className="rounded-lg p-3 mb-3" style={{ background: T.alertSoft, border: `1px solid ${T.alert}44` }}>
           <p style={{ fontFamily: F.mono, fontSize: 10.5, color: T.alert }}>{error}</p>
