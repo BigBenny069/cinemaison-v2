@@ -292,11 +292,20 @@ export default async function handler(req, res) {
       // Sheets restent nécessaires, lecture puis écriture), mais la
       // réduit au strict minimum permis par l'API Sheets classique.
       const idColLetter = columnLetter(idCol);
-      const idResponse = await sheets.spreadsheets.values.get({
-        spreadsheetId,
-        range: `Films!${idColLetter}2:${idColLetter}`,
-      });
-      const idRows = idResponse.data.values || [];
+      // NOUVEAU (31/12/2026) -- GARDE-FOU TITRE : le collecteur peut
+      // envoyer, pour chaque fiche, le titre qu'elle avait au moment où il
+      // a lu la liste (titreAttendu). On relit ici, au même instant que les
+      // ID, la colonne Titre ; si la ligne trouvée ne porte plus ce titre
+      // (ligne décalée entre la lecture et l'écriture), on N'ÉCRIT PAS et on
+      // le signale (decalages). Sans titreAttendu : comportement inchangé.
+      const titreCol = headers.indexOf("Titre");
+      const titreColLetter = titreCol === -1 ? null : columnLetter(titreCol);
+      const plages = [`Films!${idColLetter}2:${idColLetter}`];
+      if (titreColLetter) plages.push(`Films!${titreColLetter}2:${titreColLetter}`);
+      const lecture = await sheets.spreadsheets.values.batchGet({ spreadsheetId, ranges: plages });
+      const idRows = (lecture.data.valueRanges[0] || {}).values || [];
+      const titreRows = titreColLetter ? ((lecture.data.valueRanges[1] || {}).values || []) : [];
+      const normTitre = (t) => String(t || "").trim().toLowerCase().replace(/\s+/g, " ");
 
       const ligneParId = new Map();
       idRows.forEach((r, i) => {
@@ -306,9 +315,17 @@ export default async function handler(req, res) {
 
       const data = [];
       const ignores = [];
+      const decalages = [];
       for (const u of updates) {
         const sheetRow = ligneParId.get(u.id);
         if (!sheetRow) { ignores.push(u.id); continue; }
+        if (u.titreAttendu && titreColLetter) {
+          const titreLigne = (titreRows[sheetRow - 2] || [])[0];
+          if (normTitre(titreLigne) !== normTitre(u.titreAttendu)) {
+            decalages.push({ id: u.id, attendu: String(u.titreAttendu), trouve: String(titreLigne || "") });
+            continue;
+          }
+        }
         for (const [camelKey, value] of Object.entries(u.fields || {})) {
           const header = CAMEL_TO_HEADER[camelKey];
           const colIndex = header ? headers.indexOf(header) : -1;
@@ -319,7 +336,7 @@ export default async function handler(req, res) {
       }
 
       if (data.length === 0) {
-        return res.status(400).json({ error: "Aucune écriture valide dans ce lot", ignores });
+        return res.status(400).json({ error: "Aucune écriture valide dans ce lot", ignores, decalages });
       }
 
       await sheets.spreadsheets.values.batchUpdate({
@@ -327,7 +344,7 @@ export default async function handler(req, res) {
         requestBody: { valueInputOption: "USER_ENTERED", data },
       });
 
-      return res.status(200).json({ ok: true, cellulesEcrites: data.length, ignores });
+      return res.status(200).json({ ok: true, cellulesEcrites: data.length, ignores, decalages });
     } catch (e) {
       console.error(e);
       return res.status(500).json({ error: "Impossible d'appliquer le lot", details: e.message });
