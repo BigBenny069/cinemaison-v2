@@ -5477,8 +5477,12 @@ function ImpressionAlertes_({ films, limite, libellePeriode, onDone }) {
   useEffect(() => {
     const fin = () => onDone();
     window.addEventListener("afterprint", fin);
-    const t = setTimeout(() => window.print(), 150);
-    return () => { clearTimeout(t); window.removeEventListener("afterprint", fin); };
+    // On attend que les petites affiches soient chargées (4 s maximum) avant d'ouvrir l'impression.
+    let annule = false;
+    const imgs = Array.from(document.querySelectorAll("#impression-alertes img"));
+    const attente = Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = r; im.onerror = r; }))));
+    Promise.race([attente, new Promise((r) => setTimeout(r, 4000))]).then(() => { if (!annule) window.print(); });
+    return () => { annule = true; window.removeEventListener("afterprint", fin); };
   }, []);
   const th = { textAlign: "left", borderBottom: "2px solid #000", padding: "4px 6px", fontSize: 11 };
   const td = { borderBottom: "1px solid #bbb", padding: "4px 6px", fontSize: 12, verticalAlign: "top" };
@@ -5497,7 +5501,12 @@ function ImpressionAlertes_({ films, limite, libellePeriode, onDone }) {
                 <tr key={f.id} style={{ breakInside: "avoid" }}>
                   <td style={{ ...td, fontWeight: nouvelleDate ? 700 : 400, whiteSpace: "nowrap" }}>{nouvelleDate ? raw : ""}</td>
                   <td style={{ ...td, whiteSpace: "nowrap" }}>{heure}</td>
-                  <td style={td}>{f.titre}{f.annee ? ` (${f.annee})` : ""}</td>
+                  <td style={td}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      {f.affiche ? <img src={f.affiche} alt="" style={{ width: 28, height: 42, objectFit: "cover", flexShrink: 0 }} /> : <span style={{ width: 28, height: 42, flexShrink: 0, border: "1px solid #ccc" }} />}
+                      <span>{f.titre}{f.annee ? ` (${f.annee})` : ""}</span>
+                    </div>
+                  </td>
                   <td style={td}>{f.plateforme}{arrivee ? " · arrive" : ""}</td>
                   <td style={{ ...td, whiteSpace: "nowrap" }}>{f.duree || ""}</td>
                   <td style={{ ...td, whiteSpace: "nowrap", textAlign: "right" }}>{arrivee ? "J+" : "J-"}{days}</td>
