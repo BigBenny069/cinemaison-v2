@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { SlidersHorizontal, LayoutGrid, List, Moon, Menu, Shuffle, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Pencil, Trash2, Star, Film, Clock, X, Search, Rocket, Minus, Plus, Check, RefreshCw, ExternalLink, Info, PlusCircle, CalendarDays, Play, Maximize2, Volume2, VolumeX, Popcorn } from "lucide-react";
 import { looksLikeLetterboxdLink, pickBestTmdbMatch } from "../lib/letterboxd-lien.js";
 import { poidsCeSoir, tirerPondere, vuesNettoyer, vuesAjouter } from "../lib/explorer-outils.js";
@@ -5452,6 +5453,100 @@ function AlertesCalendrier({ films, onOpen }) {
 // mémorisé par onglet en dehors du composant.
 let alertesScrollState_ = {}; // { [tab]: scrollTop }
 
+// NOUVEAU (31/12/2026) -- impression de la liste Alertes. Edge/Chrome n'impriment pas une sélection
+// dans une appli à écran défilant (seule la vue affichée sortait) : on fabrique donc une page
+// d'impression dédiée (tableau simple, noir sur blanc, sans menus), limitée à la période choisie.
+// Le CSS @media print (index.css) masque l'appli et n'affiche que ce bloc.
+function lignesImpressionAlertes_(films, limite) {
+  const lignes = [];
+  films.forEach((f) => {
+    const raw = dateFinAlerte_(f);
+    const date = parseDateFR(raw);
+    if (!date) return;
+    const days = joursFinAlerte_(f, raw, date);
+    if (days == null || days < 0) return;
+    if (limite && date > limite) return;
+    const heure = raw === f.dateAuto && raw !== f.dateManuelle && f.heureAuto ? String(f.heureAuto) : "";
+    lignes.push({ f, date, raw, days, heure });
+  });
+  return lignes.sort((a, b) => a.date - b.date || heureDepartMin_(a.f) - heureDepartMin_(b.f));
+}
+
+function ImpressionAlertes_({ films, limite, libellePeriode, onDone }) {
+  const lignes = useMemo(() => lignesImpressionAlertes_(films, limite), [films, limite]);
+  useEffect(() => {
+    const fin = () => onDone();
+    window.addEventListener("afterprint", fin);
+    const t = setTimeout(() => window.print(), 150);
+    return () => { clearTimeout(t); window.removeEventListener("afterprint", fin); };
+  }, []);
+  const th = { textAlign: "left", borderBottom: "2px solid #000", padding: "4px 6px", fontSize: 11 };
+  const td = { borderBottom: "1px solid #bbb", padding: "4px 6px", fontSize: 12, verticalAlign: "top" };
+  return createPortal(
+    <div id="impression-alertes">
+      <h1 style={{ fontSize: 18, margin: "0 0 2px" }}>CinéMaison — Alertes</h1>
+      <p style={{ fontSize: 12, margin: "0 0 10px" }}>{libellePeriode} · imprimé le {new Date().toLocaleDateString("fr-FR")} · {lignes.length} film{lignes.length > 1 ? "s" : ""}</p>
+      {lignes.length === 0 ? <p>Rien à imprimer pour cette période.</p> : (
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr><th style={th}>Date</th><th style={th}>Heure</th><th style={th}>Titre</th><th style={th}>Plateforme</th><th style={th}>Durée</th><th style={th}></th></tr></thead>
+          <tbody>
+            {lignes.map(({ f, raw, days, heure }, i) => {
+              const nouvelleDate = i === 0 || lignes[i - 1].raw !== raw;
+              const arrivee = f.statutAcces === "Bientôt disponible";
+              return (
+                <tr key={f.id} style={{ breakInside: "avoid" }}>
+                  <td style={{ ...td, fontWeight: nouvelleDate ? 700 : 400, whiteSpace: "nowrap" }}>{nouvelleDate ? raw : ""}</td>
+                  <td style={{ ...td, whiteSpace: "nowrap" }}>{heure}</td>
+                  <td style={td}>{f.titre}{f.annee ? ` (${f.annee})` : ""}</td>
+                  <td style={td}>{f.plateforme}{arrivee ? " · arrive" : ""}</td>
+                  <td style={{ ...td, whiteSpace: "nowrap" }}>{f.duree || ""}</td>
+                  <td style={{ ...td, whiteSpace: "nowrap", textAlign: "right" }}>{arrivee ? "J+" : "J-"}{days}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>,
+    document.body
+  );
+}
+
+// Choix de la période puis impression (bouton de l'onglet « Bientôt »).
+function BoutonImprimerAlertes_({ films }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [jusquau, setJusquau] = useState("");
+  const [lancer, setLancer] = useState(null); // { limite, libelle }
+  const lancerAvecJours = (n) => {
+    const l = new Date(); l.setHours(0, 0, 0, 0); l.setDate(l.getDate() + n);
+    setLancer({ limite: l, libelle: `Départs et arrivées des ${n} prochains jours` });
+  };
+  const lancerTout = () => setLancer({ limite: null, libelle: "Toutes les alertes" });
+  const lancerDate = () => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(jusquau);
+    if (!m) return;
+    setLancer({ limite: new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])), libelle: `Jusqu'au ${m[3]}/${m[2]}/${m[1]}` });
+  };
+  const bouton = { fontFamily: F.mono, fontSize: 11, color: T.cream, background: T.surface, border: `1px solid ${T.line}`, borderRadius: 8, padding: "8px 12px" };
+  return (
+    <div className="mb-4">
+      <button onClick={() => setOuvert((o) => !o)} style={{ ...bouton, color: T.accent, borderColor: `${T.accent}55` }}>IMPRIMER…</button>
+      {ouvert && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl p-3" style={{ background: T.surfaceRaised, border: `1px solid ${T.line}` }}>
+          <button onClick={() => lancerAvecJours(7)} style={bouton}>7 jours</button>
+          <button onClick={() => lancerAvecJours(14)} style={bouton}>14 jours</button>
+          <button onClick={() => lancerAvecJours(30)} style={bouton}>30 jours</button>
+          <button onClick={lancerTout} style={bouton}>Tout</button>
+          <span style={{ fontFamily: F.mono, fontSize: 11, color: T.muted }}>ou jusqu'au</span>
+          <input type="date" value={jusquau} onChange={(e) => setJusquau(e.target.value)} style={{ ...bouton, fontSize: 16 }} />
+          <button onClick={lancerDate} disabled={!jusquau} style={{ ...bouton, opacity: jusquau ? 1 : 0.4 }}>Imprimer</button>
+        </div>
+      )}
+      {lancer && <ImpressionAlertes_ films={films} limite={lancer.limite} libellePeriode={lancer.libelle} onDone={() => setLancer(null)} />}
+    </div>
+  );
+}
+
 function AlertesScreen({ films, mode: initialMode, onOpen, onBack, onMenu }) {
   const [tab, setTab] = useState(initialMode === "calendrier" ? "calendrier" : "manuel"); // "manuel" (= Bientôt) | "calendrier"
   const scrollRef = useRef(null);
@@ -5485,6 +5580,7 @@ function AlertesScreen({ films, mode: initialMode, onOpen, onBack, onMenu }) {
         })}
       </div>
 
+      {tab === "manuel" && <BoutonImprimerAlertes_ films={films} />}
       {tab === "manuel" && <AlertesListe films={films} field="dateManuelle" onOpen={onOpen} />}
       {tab === "calendrier" && <AlertesCalendrier films={films} onOpen={onOpen} />}
     </div>

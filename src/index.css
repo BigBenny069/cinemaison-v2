@@ -1,3 +1,11 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Impression de la liste Alertes (31/12/2026) : on n'imprime que le bloc dédié, noir sur blanc. */
+#impression-alertes { display: none; }
+@media print {
+  body > #root { display: none !important; }
+  body { background: #fff !important; }
+  #impression-alertes { display: block; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; padding: 0; }
+}
