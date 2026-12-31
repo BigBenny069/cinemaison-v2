@@ -5492,7 +5492,7 @@ function ImpressionAlertes_({ films, limite, libellePeriode, onDone }) {
       <p style={{ fontSize: 12, margin: "0 0 10px" }}>{libellePeriode} · imprimé le {new Date().toLocaleDateString("fr-FR")} · {lignes.length} film{lignes.length > 1 ? "s" : ""}</p>
       {lignes.length === 0 ? <p>Rien à imprimer pour cette période.</p> : (
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><th style={th}>Date</th><th style={th}>Heure</th><th style={th}>Titre</th><th style={th}>Plateforme</th><th style={th}>Durée</th><th style={th}></th></tr></thead>
+          <thead><tr><th style={th}>Date</th><th style={th}>Heure</th><th style={th}>Titre</th><th style={th}>Plateforme</th><th style={th}>Durée</th><th style={th}>Note</th><th style={th}></th></tr></thead>
           <tbody>
             {lignes.map(({ f, raw, days, heure }, i) => {
               const nouvelleDate = i === 0 || lignes[i - 1].raw !== raw;
@@ -5509,6 +5509,7 @@ function ImpressionAlertes_({ films, limite, libellePeriode, onDone }) {
                   </td>
                   <td style={td}>{f.plateforme}{arrivee ? " · arrive" : ""}</td>
                   <td style={{ ...td, whiteSpace: "nowrap" }}>{f.duree || ""}</td>
+                  <td style={{ ...td, whiteSpace: "nowrap" }}>{noteAffichable_(f) ? noteTexte_(f) : ""}</td>
                   <td style={{ ...td, whiteSpace: "nowrap", textAlign: "right" }}>{arrivee ? "J+" : "J-"}{days}</td>
                 </tr>
               );
