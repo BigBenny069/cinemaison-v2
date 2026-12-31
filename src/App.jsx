@@ -551,12 +551,51 @@ function daysUntil(date) {
   return Math.round((target - today) / 86400000);
 }
 
+// NOUVEAU (31/12/2026) -- l'HEURE de fin compte. Un film Canal+ « jusqu'au 31/12 à 00h00 » a disparu
+// au début du 31/12, mais l'app le comptait encore J-0 le 31 (calcul au jour près). Voulu par Ben :
+//  1) la fiche ne passe en Archives qu'À PARTIR de son heure de départ (pas avant) ;
+//  2) un film qui part AVANT 12h a sa dernière séance la VEILLE : « J-0 » dès la veille (tous les
+//     compteurs sont décalés d'un jour pour ces films), puis J-0 maintenu jusqu'à l'heure de départ.
+// Ne concerne que la date AUTO avec une heure connue (HeureDisponibiliteAuto). Date saisie à la main,
+// fiche sans heure et « Bientôt disponible » (date d'arrivée, pas de départ) : comportement inchangé.
+const HEURE_DEPART_TOT_MIN_V1 = 12 * 60;
+function heureFinAutoMin_(film) {
+  const m = String(film.heureAuto || "").match(/(\d{1,2})\s*h\s*(\d{2})?/i);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = m[2] ? Number(m[2]) : 0;
+  if (h > 23 || min > 59) return null;
+  // « vers 19h » = heure arrondie (délai en heures) : marge d'1 h pour ne pas archiver trop tôt.
+  return h * 60 + min + (/vers/i.test(String(film.heureAuto)) ? 60 : 0);
+}
+function minutesMaintenant_() {
+  const n = new Date();
+  return n.getHours() * 60 + n.getMinutes();
+}
+// Vrai quand la date auto est AUJOURD'HUI et que l'heure de départ est déjà passée.
+function departAutoAtteint_(film, auto) {
+  if (!auto || film.statutAcces === "Bientôt disponible") return false;
+  if (daysUntil(auto) !== 0) return false;
+  const h = heureFinAutoMin_(film);
+  return h != null && minutesMaintenant_() >= h;
+}
+// Jours restants jusqu'à la date auto, avec la règle « part avant 12h = dernière séance la veille ».
+function joursAutoAvecHeure_(film, auto) {
+  const d = daysUntil(auto);
+  if (d == null || d < 0 || film.statutAcces === "Bientôt disponible") return d;
+  const h = heureFinAutoMin_(film);
+  if (h == null || h >= HEURE_DEPART_TOT_MIN_V1) return d;
+  if (d >= 1) return d - 1;
+  return departAutoAtteint_(film, auto) ? -1 : 0; // jour du départ : J-0 jusqu'à l'heure, puis fini
+}
+
 // Priorité à la date saisie manuellement ; à défaut la date automatique
 function computeExpiryDays(film) {
   const manuelle = parseDateFR(film.dateManuelle);
   const auto = parseDateFR(film.dateAuto);
-  const days = daysUntil(manuelle) ?? daysUntil(auto);
-  return days;
+  const dm = daysUntil(manuelle);
+  if (dm != null) return dm;
+  return joursAutoAvecHeure_(film, auto);
 }
 
 // NOUVEAU (27/12/2026) -- départs du même jour classés par HEURE. Le tri par jour laissait deux
@@ -662,7 +701,7 @@ function isArchived(film) {
   // (ex. Prime, date de fin passée hier) doit aller dans le menu Indispo,
   // pas dans les Archives -- signalé par Ben.
   const dateAutoSansObjet = film.statutAcces === "Abonnement complémentaire" || film.statutAcces === "VOD" || film.statutAcces === "Indispo";
-  if (auto && daysUntil(auto) < 0 && !dateAutoSansObjet) return true;
+  if (auto && !dateAutoSansObjet && (daysUntil(auto) < 0 || departAutoAtteint_(film, auto))) return true;
   return false;
 }
 
@@ -5065,8 +5104,14 @@ function dateFinAlerte_(film) {
   const m = parseDateFR(film.dateManuelle);
   if (m && daysUntil(m) >= 0) return film.dateManuelle;
   const a = parseDateFR(film.dateAuto);
-  if (a && daysUntil(a) >= 0) return film.dateAuto;
+  if (a && daysUntil(a) >= 0 && !departAutoAtteint_(film, a)) return film.dateAuto;
   return "";
+}
+// 31/12/2026 -- compteur J-x de la liste Alertes : même règle que partout ailleurs (heure de départ
+// tôt = dernière séance la veille). La date affichée / le calendrier restent le vrai jour de départ.
+function joursFinAlerte_(film, raw, date) {
+  if (raw && raw === film.dateAuto && raw !== film.dateManuelle) return joursAutoAvecHeure_(film, date);
+  return daysUntil(date);
 }
 
 // 05/11/2026 -- un film "Bientôt disponible" arrive (J+x, bleu), il ne
@@ -5084,7 +5129,7 @@ function AlertesListe({ films, field, onOpen }) {
       .map((f) => {
         const raw = dateFinAlerte_(f);
         const date = parseDateFR(raw);
-        const days = daysUntil(date);
+        const days = joursFinAlerte_(f, raw, date);
         return { f, days, date, raw };
       })
       .filter((x) => x.days != null && x.days >= 0)
