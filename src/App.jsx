@@ -629,8 +629,19 @@ function arriveeAutoPasEncoreAtteinte_(film) {
   const h = heureFinAutoMin_(film);
   return h != null && minutesMaintenant_() < h;
 }
+// CORRECTIF (01/01/2027) -- le contrôle Prime écrit DateArrivee au format "2026-12-31" (AAAA-MM-JJ),
+// alors que parseDateFR ne lit que "31/12/2026" : la date était ignorée et la rangée « Vient d'arriver »
+// restait vide (constaté par Ben le 01/01/2027, 5 films Prime arrivés le 31/12). On lit les deux formats.
+function parseDateArrivee_(str) {
+  const iso = String(str || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    const d = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  return parseDateFR(str);
+}
 function joursDepuisArrivee_(film) {
-  const reelle = parseDateFR(film.dateArrivee);
+  const reelle = parseDateArrivee_(film.dateArrivee);
   if (reelle) return -daysUntil(reelle);
   if (film.statutAcces === "Bientôt disponible") {
     const j = computeExpiryDays(film);
