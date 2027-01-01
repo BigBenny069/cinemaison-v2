@@ -711,7 +711,12 @@ function isArchived(film) {
   // 05/11/2026 -- idem pour "Indispo" : un film déjà marqué indisponible
   // (ex. Prime, date de fin passée hier) doit aller dans le menu Indispo,
   // pas dans les Archives -- signalé par Ben.
-  const dateAutoSansObjet = film.statutAcces === "Abonnement complémentaire" || film.statutAcces === "VOD" || film.statutAcces === "Indispo";
+  // 01/01/2027 -- idem pour "Bientôt disponible" : sa date automatique est une date
+  // d'ARRIVÉE, pas une date de fin. Dès le lendemain, tant que le contrôle Prime n'avait
+  // pas confirmé l'arrivée, le film partait en Archives (« Expiré il y a 1J ») au lieu de
+  // « Vient d'arriver » -- vu par Ben sur 1984 et Truman Capote. Une date MANUELLE dépassée
+  // archive toujours (ligne du dessus), inchangé.
+  const dateAutoSansObjet = film.statutAcces === "Abonnement complémentaire" || film.statutAcces === "VOD" || film.statutAcces === "Indispo" || film.statutAcces === "Bientôt disponible";
   if (auto && !dateAutoSansObjet && (daysUntil(auto) < 0 || departAutoAtteint_(film, auto))) return true;
   return false;
 }
