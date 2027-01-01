@@ -620,11 +620,21 @@ function heureDepartMin_(film) {
 // le contrôle n'a pas repassé, la fiche est encore « Bientôt disponible » et c'est sa date
 // d'arrivée prévue qui sert (déjà passée ou égale à aujourd'hui).
 const VIENT_DARRIVER_JOURS_MAX_V1 = 2;
+// NOUVEAU (31/12/2026) -- l'HEURE d'arrivée compte aussi. Un film « Bientôt disponible » dont la
+// date prévue est aujourd'hui, avec une heure d'arrivée connue (HeureDisponibiliteAuto : "00h09",
+// "vers 23h"), n'est « arrivé » qu'à partir de cette heure (marge d'1 h pour un « vers », comme pour
+// les départs). Avant l'heure, il reste dans « Bientôt disponible ». Sans heure : comportement inchangé.
+function arriveeAutoPasEncoreAtteinte_(film) {
+  if (film.statutAcces !== "Bientôt disponible" || film.dateManuelle) return false;
+  const h = heureFinAutoMin_(film);
+  return h != null && minutesMaintenant_() < h;
+}
 function joursDepuisArrivee_(film) {
   const reelle = parseDateFR(film.dateArrivee);
   if (reelle) return -daysUntil(reelle);
   if (film.statutAcces === "Bientôt disponible") {
     const j = computeExpiryDays(film);
+    if (j === 0 && arriveeAutoPasEncoreAtteinte_(film)) return null;
     if (j != null && j <= 0) return -j;
   }
   return null;
